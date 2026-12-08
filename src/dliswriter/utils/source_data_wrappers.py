@@ -338,7 +338,8 @@ class NumpyDataWrapper(SourceDataWrapper):
 
         if not mapping:
             # default mapping: 1 to 1 for all existing data type names
-            mapping = {k: k for k in arr.dtype.names}
+            # ('or ()' only satisfies type checkers - _check_source_arr ensures the array is structured)
+            mapping = {k: k for k in arr.dtype.names or ()}
 
         super().__init__(arr, mapping, known_dtypes=known_dtypes, from_idx=from_idx, to_idx=to_idx)
 

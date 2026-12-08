@@ -1580,24 +1580,29 @@ class LogicalFile:
             len(list(self._eflr_sets.get_all_items_for_set_type(eflr_types.OriginSet)))
             == 1
         ):
-            logger.info(
-                f"Assigning origin reference {o.origin_reference} to all EFLR items without origin reference defined"
-            )
-            for eflr_set_dict in self._eflr_sets.values():
-                for eflr_set in eflr_set_dict.values():
-                    for eflr_item in eflr_set.get_all_eflr_items():
-                        if eflr_item.origin_reference is None:
-                            eflr_item.origin_reference = o.origin_reference
-            for eflr_set_dict in self.physical_file._eflr_sets.values():
-                for eflr_set in eflr_set_dict.values():
-                    for eflr_item in eflr_set.get_all_eflr_items():
-                        if eflr_item.origin_reference is None:
-                            eflr_item.origin_reference = o.origin_reference
-
-            # Not enlisted in the sets. See Issue #
-            self.file_header_item.origin_reference = o.origin_reference
+            self._assign_default_origin_reference(o)
 
         return o
+
+    def _assign_default_origin_reference(self, origin: eflr_types.OriginItem) -> None:
+        """Assign the origin reference of the provided origin to all EFLR items without origin reference defined."""
+
+        origin_reference = origin.origin_reference
+        if origin_reference is None:  # should not happen - OriginItem requires an origin reference
+            raise RuntimeError(f"Origin reference of {origin} has not been specified")
+
+        logger.info(
+            f"Assigning origin reference {origin_reference} to all EFLR items without origin reference defined"
+        )
+        for eflr_sets in (self._eflr_sets, self.physical_file._eflr_sets):
+            for eflr_set_dict in eflr_sets.values():
+                for eflr_set in eflr_set_dict.values():
+                    for eflr_item in eflr_set.get_all_eflr_items():
+                        if eflr_item.origin_reference is None:
+                            eflr_item.origin_reference = origin_reference
+
+        # Not enlisted in the sets. See Issue #
+        self.file_header_item.origin_reference = origin_reference
 
     def add_parameter(
         self,
