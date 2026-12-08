@@ -1,4 +1,5 @@
 import logging
+import struct
 from progressbar import progressbar
 from typing import Optional, Sequence
 from pathlib import Path
@@ -8,6 +9,8 @@ from dliswriter.utils.internal.types import file_name_type, number_type, bytes_t
 from dliswriter.logical_record.misc import StorageUnitLabel
 
 logger = logging.getLogger(__name__)
+
+_pack_unorm = struct.Struct('>H').pack  #: fast equivalent of RepresentationCode.UNORM.convert
 
 
 class ByteWriter:
@@ -77,9 +80,10 @@ class BufferedOutput:
             writer  :   File writer object.
         """
 
-        self._bts = bytearray(size)  #: the buffer
-        self._filled_size = 0  #: how many bytes are in the current buffer
-        self._buffer_size = size  #: size of the output buffer (needed when setting up a new one)
+        # the buffer grows as bytes are added (instead of being pre-allocated), so that a large 'size'
+        # (e.g. the default of 4 GiB) does not result in allocating that much memory up front
+        self._bts = bytearray()  #: the buffer
+        self._buffer_size = size  #: max number of bytes kept in the buffer before passing them to the writer
 
         self._writer = writer  #: file writer object
 
@@ -98,24 +102,20 @@ class BufferedOutput:
         """
 
         size = size or len(bts)
-        new_size = self._filled_size + size
 
-        if new_size > self._buffer_size:
+        if self._bts and len(self._bts) + size > self._buffer_size:
             self.pass_bytes_to_writer()  # also sets up a new output buffer
             logger.debug(f"Making new output chunk; current total output size is {self._writer.total_size}")
-            new_size = size
 
-        self._bts[self._filled_size:new_size] = bts
-        self._filled_size = new_size
+        self._bts += bts
 
     def pass_bytes_to_writer(self) -> None:
         """Send the currently kept bytes to the file writer. Set up a new, empty output buffer."""
 
-        self._writer.write_bytes(self._bts[:self._filled_size], self._filled_size)
+        self._writer.write_bytes(self._bts, len(self._bts))
 
         # set up a new output buffer
-        self._bts = bytearray(self._buffer_size)
-        self._filled_size = 0
+        self._bts = bytearray()
 
 
 class DLISWriter:
@@ -182,7 +182,7 @@ class DLISWriter:
         if size > self._visible_record_length:
             raise ValueError(f"VR length is too large; got {size}, max is {self._visible_record_length}")
 
-        return RepresentationCode.UNORM.convert(size) + self._fmt_version + body
+        return b''.join((_pack_unorm(size), self._fmt_version, body))
 
     def _check_output_chunk_size(self, output_chunk_size: number_type) -> None:
         """Check output chunk size type (integer or float with zero decimal part) and value (>= max VR length)."""
@@ -234,11 +234,13 @@ class DLISWriter:
 
         # loop through the logical records, transform them and write them to the file
         logger.info("Creating & writing visible records of the DLIS...")
+        add_bytes = output.add_bytes
+        make_visible_record = self._make_visible_record
         for lr in progressbar(logical_records, max_value=len(logical_records)):
             # represent a logical record as bytes; split it segments as needed
             for segment, segment_size in lr.represent_as_bytes().make_segments(max_lr_segment_size):
                 # wrap each segment's bytes in a separate visible record and write the VR to the file
-                output.add_bytes(self._make_visible_record(segment, segment_size))
+                add_bytes(make_visible_record(segment, segment_size), segment_size + 4)
         output.pass_bytes_to_writer()  # pass the remaining bytes kept in the output buffer (not full atm) to the writer
 
         # summarise

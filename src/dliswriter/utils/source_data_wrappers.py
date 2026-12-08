@@ -174,6 +174,20 @@ class SourceDataWrapper(ABC):
         return chunk
 
     def make_chunked_generator(self, chunk_rows: Union[int, None]) -> Generator:
+        """Define a generator yielding consecutive rows of input data, loaded in chunks of the specified size.
+
+        Args:
+            chunk_rows  :   Maximal number of rows per chunk (the last chunk might be smaller, depending on the total
+                            size of the data). If None, the entire data is loaded as a single chunk.
+
+        Yields:
+            Consecutive rows (items of structured numpy.ndarray chunks) of the source data.
+        """
+
+        for chunk in self.make_chunk_generator(chunk_rows):
+            yield from chunk
+
+    def make_chunk_generator(self, chunk_rows: Union[int, None]) -> Generator:
         """Define a generator yielding consecutive chunks of input data with the specified size.
 
         Args:
@@ -202,11 +216,11 @@ class SourceDataWrapper(ABC):
 
         for i in range(n_full_chunks):
             logger.debug(f"Loading chunk {i+1}/{total_chunks} ({chunk_rows} rows)")
-            yield from self.load_chunk(i * chunk_rows, (i + 1) * chunk_rows)
+            yield self.load_chunk(i * chunk_rows, (i + 1) * chunk_rows)
 
         if remainder_rows:
             logger.debug(f"Loading chunk {total_chunks}/{total_chunks} ({remainder_rows} rows)")
-            yield from self.load_chunk(n_full_chunks * chunk_rows, None)
+            yield self.load_chunk(n_full_chunks * chunk_rows, None)
 
     @classmethod
     def make_wrapper(cls, source: data_form_type, mapping: Optional[dict] = None,

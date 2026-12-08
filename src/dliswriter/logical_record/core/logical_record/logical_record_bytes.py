@@ -1,4 +1,6 @@
 import logging
+import struct
+from functools import lru_cache
 from typing import Optional, Generator
 
 from dliswriter.logical_record.core.logical_record.segment_attributes import SegmentAttributes
@@ -6,6 +8,17 @@ from dliswriter.utils.internal.internal_enums import RepresentationCode as RepC
 
 
 logger = logging.getLogger(__name__)
+
+_pack_unorm = struct.Struct('>H').pack  #: fast equivalent of RepresentationCode.UNORM.convert
+
+
+@lru_cache(maxsize=None)
+def _segment_attributes_struct(is_eflr: bool, is_first: bool, is_last: bool, has_padding: bool) -> bytes:
+    """Return the (cached) byte describing segment attributes for the given combination of flags."""
+
+    segment_attributes = SegmentAttributes(is_eflr=is_eflr, is_first=is_first, is_last=is_last)
+    segment_attributes.has_padding = has_padding
+    return segment_attributes.to_struct()
 
 
 class LogicalRecordBytes:
@@ -72,25 +85,26 @@ class LogicalRecordBytes:
         if n_bytes < 12:
             raise ValueError(f"Logical Record segment body cannot be shorter than 12 bytes (got {n_bytes})")
 
-        segment_attributes = SegmentAttributes(
-            is_eflr=self._is_eflr,
-            is_first=(start_pos == 0),
-            is_last=is_last
+        size = n_bytes + 4  # adding header size - 4 bytes
+        has_padding = bool(size % 2)  # total segment size must be even; if odd, add a padding byte
+        if has_padding:
+            size += 1
+
+        header_bytes = (
+            _pack_unorm(size)
+            + _segment_attributes_struct(self._is_eflr, start_pos == 0, is_last, has_padding)
+            + self._lr_type_struct
         )
 
-        size = n_bytes + 4  # adding header size - 4 bytes
-        if size % 2:
-            # total segment size must be even; if the number of bytes is odd, add a padding byte
-            size += 1
-            segment_attributes.has_padding = True
+        if start_pos == 0 and end_pos is None:
+            body = self._bts  # avoid copying the bytes if the segment covers the whole logical record
+        else:
+            body = self._bts[start_pos:end_pos]
 
-        header_bytes = RepC.UNORM.convert(size) + segment_attributes.to_struct() + self._lr_type_struct
+        if has_padding:
+            return b''.join((header_bytes, body, self.padding)), size  # add the promised padding byte
 
-        new_bts = header_bytes + self._bts[start_pos:end_pos]
-        if segment_attributes.has_padding:
-            new_bts += self.padding  # add the promised padding byte
-
-        return new_bts, size
+        return header_bytes + body, size
 
     def make_segments(self, max_n_bytes: int) -> Generator:
         """Define a generator which splits the logical record bytes into segments of given maximal size.
@@ -114,6 +128,11 @@ class LogicalRecordBytes:
             # minimal length of a logical record segment is 16 (of which 4 bytes are reserved for header),
             # so for the splitting to work correctly max_n_bytes must be >= 24, which is twice the min segment body size
             raise ValueError(f"Max size of a logical record segment body cannot be less than 24 (got {max_n_bytes})")
+
+        if remaining_size <= max_n_bytes:
+            # fast path - the most common case: the whole logical record fits in a single segment
+            yield self.make_segment()
+            return
 
         while remaining_size > 0:
             n_bytes = min(remaining_size, max_n_bytes)  # size of the current (to be created) segment body
