@@ -135,19 +135,16 @@ class SourceDataWrapper(ABC):
             raise ValueError(f"No dataset '{item}' found in the source data")
         return data[self._from_idx:self._to_idx]
 
-    def load_chunk(self, start: int, stop: Union[int, None]) -> np.ndarray:
-        """Copy a chunk of the source data into a structured numpy array of the pre-determined dtype.
-
-        The returned chunk is a horizontal slice of the source data, possibly reshaped to match the desired format
-        (i.e. the order and names of data sets). All data sets specified in the initial mapping are included.
-        The range of the included rows of data is determined by the 'start' and 'stop' arguments.
+    def _make_chunk_slice(self, start: int, stop: Union[int, None]) -> slice:
+        """Check the requested chunk bounds and translate them to a slice of the source data.
 
         Args:
-            start   :   Start index.
-            stop    :   Stop index. If None, all data from start index till the end will be loaded.
+            start   :   Start index, relative to the first row to be loaded (from_idx).
+            stop    :   Stop index, relative to the first row to be loaded (from_idx).
+                        If None, all data from start index till the end (to_idx) will be included.
 
         Returns:
-            A structured numpy array, containing the required chunks of all the relevant data sets from the source data.
+            A slice to be applied to the source data sets, taking into account from_idx.
         """
 
         if start < 0:
@@ -164,8 +161,25 @@ class SourceDataWrapper(ABC):
         if stop < start:
             raise ValueError(f"Stop row cannot be smaller than start row; got {stop} and {start}")
 
-        idx = slice(self._from_idx + start, self._from_idx + stop)
-        n_rows = stop - start
+        return slice(self._from_idx + start, self._from_idx + stop)
+
+    def load_chunk(self, start: int, stop: Union[int, None]) -> np.ndarray:
+        """Copy a chunk of the source data into a structured numpy array of the pre-determined dtype.
+
+        The returned chunk is a horizontal slice of the source data, possibly reshaped to match the desired format
+        (i.e. the order and names of data sets). All data sets specified in the initial mapping are included.
+        The range of the included rows of data is determined by the 'start' and 'stop' arguments.
+
+        Args:
+            start   :   Start index.
+            stop    :   Stop index. If None, all data from start index till the end will be loaded.
+
+        Returns:
+            A structured numpy array, containing the required chunks of all the relevant data sets from the source data.
+        """
+
+        idx = self._make_chunk_slice(start, stop)
+        n_rows = idx.stop - idx.start
 
         chunk = np.zeros(n_rows, dtype=self._dtype)
         for key, loc in self._mapping.items():
@@ -174,6 +188,20 @@ class SourceDataWrapper(ABC):
         return chunk
 
     def make_chunked_generator(self, chunk_rows: Union[int, None]) -> Generator:
+        """Define a generator yielding consecutive rows of input data, loaded in chunks of the specified size.
+
+        Args:
+            chunk_rows  :   Maximal number of rows per chunk (the last chunk might be smaller, depending on the total
+                            size of the data). If None, the entire data is loaded as a single chunk.
+
+        Yields:
+            Consecutive rows (items of structured numpy.ndarray chunks) of the source data.
+        """
+
+        for chunk in self.make_chunk_generator(chunk_rows):
+            yield from chunk
+
+    def make_chunk_generator(self, chunk_rows: Union[int, None]) -> Generator:
         """Define a generator yielding consecutive chunks of input data with the specified size.
 
         Args:
@@ -202,11 +230,11 @@ class SourceDataWrapper(ABC):
 
         for i in range(n_full_chunks):
             logger.debug(f"Loading chunk {i+1}/{total_chunks} ({chunk_rows} rows)")
-            yield from self.load_chunk(i * chunk_rows, (i + 1) * chunk_rows)
+            yield self.load_chunk(i * chunk_rows, (i + 1) * chunk_rows)
 
         if remainder_rows:
             logger.debug(f"Loading chunk {total_chunks}/{total_chunks} ({remainder_rows} rows)")
-            yield from self.load_chunk(n_full_chunks * chunk_rows, None)
+            yield self.load_chunk(n_full_chunks * chunk_rows, None)
 
     @classmethod
     def make_wrapper(cls, source: data_form_type, mapping: Optional[dict] = None,
@@ -310,7 +338,8 @@ class NumpyDataWrapper(SourceDataWrapper):
 
         if not mapping:
             # default mapping: 1 to 1 for all existing data type names
-            mapping = {k: k for k in arr.dtype.names}
+            # ('or ()' only satisfies type checkers - _check_source_arr ensures the array is structured)
+            mapping = {k: k for k in arr.dtype.names or ()}
 
         super().__init__(arr, mapping, known_dtypes=known_dtypes, from_idx=from_idx, to_idx=to_idx)
 
@@ -330,7 +359,7 @@ class NumpyDataWrapper(SourceDataWrapper):
         """
 
         if self._dtype == self._data_source.dtype:
-            return self._data_source[start:stop]
+            return self._data_source[self._make_chunk_slice(start, stop)]
 
         return super().load_chunk(start, stop)
 

@@ -43,7 +43,8 @@ class SegmentAttributes:
     def to_struct(self) -> bytes:
         """Transform the segment attributes to a number (by weighting and summing up flags) and that to bytes."""
 
-        return ushort(sum(map(lambda x, y: x * y, self._value, self.weights)))
+        v = self._value
+        return ushort(v[0] << 7 | v[1] << 6 | v[2] << 5 | v[3] << 4 | v[4] << 3 | v[5] << 2 | v[6] << 1 | v[7])
 
 
 @lru_cache
