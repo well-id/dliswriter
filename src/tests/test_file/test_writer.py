@@ -65,6 +65,30 @@ def test_write_with_from_and_to_idx(tmp_path: Path, as_structured_array: bool, i
         assert np.array_equal(curves['Y'], arr['Y'][from_idx:to_idx])
 
 
+@pytest.mark.parametrize('n_channels', (1, 3))
+@pytest.mark.parametrize('with_extras', (False, True))
+def test_number_of_logical_records(tmp_path: Path, n_channels: int, with_extras: bool) -> None:
+    """The declared number of logical records matches the records yielded; writing works also with 1-item sets."""
+
+    df = DLISFile()
+    lf = df.add_logical_file()
+    lf.add_origin("ORIGIN")
+    chans = [lf.add_channel(f"C{i}", data=np.arange(30, dtype=np.float64)) for i in range(n_channels)]
+    lf.add_frame("FRAME", channels=chans)
+    if with_extras:
+        lf.add_parameter("P1")
+        lf.add_parameter("P2", set_name="OTHER-SET")
+        lf.add_no_format_frame_data(lf.add_no_format("NF"), "some text")
+
+    records = df.generate_logical_records(chunk_size=None)
+    assert len(records) == len(list(records))
+
+    path = tmp_path / 'file.dlis'
+    df.write(path)
+    with load_dlis(path) as f:
+        assert len(f.frames[0].curves()) == 30
+
+
 def test_buffered_output(tmp_path: Path) -> None:
     """Bytes are passed to the writer when the buffer would overflow, and only then."""
 
@@ -78,9 +102,12 @@ def test_buffered_output(tmp_path: Path) -> None:
     output.add_bytes(b'ijkl')  # 12 bytes would not fit - previous 8 are flushed
     assert writer.total_size == 8
 
-    output.add_bytes(b'0123456789ABCDEF')  # larger than the buffer - flushes 'ijkl', then is kept alone
-    assert writer.total_size == 12
+    output.add_bytes(b'0123456789ABCDEF')  # larger than the buffer - flushes 'ijkl', then is written directly
+    assert writer.total_size == 28
+
+    output.add_bytes(memoryview(b'xy'))  # memoryviews are accepted, too
+    assert writer.total_size == 28
 
     output.pass_bytes_to_writer()
-    assert writer.total_size == 28
-    assert (tmp_path / 'out.bin').read_bytes() == b'abcdefghijkl0123456789ABCDEF'
+    assert writer.total_size == 30
+    assert (tmp_path / 'out.bin').read_bytes() == b'abcdefghijkl0123456789ABCDEFxy'

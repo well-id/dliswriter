@@ -110,8 +110,13 @@ class DLISFile:
         self.logical_files.append(lf)
         return lf
 
-    def generator(self, multi_frame_data_objects: list[list[MultiFrameData]]) -> Generator:
-        """Define a generator yielding logical records to be put in the file."""
+    def generator(self, multi_frame_data_objects: list[list[MultiFrameData]], expand_frame_data: bool = True) \
+            -> Generator:
+        """Define a generator yielding logical records to be put in the file.
+
+        If expand_frame_data is False, the MultiFrameData objects are yielded as they are, instead of the FrameData
+        records they produce.
+        """
 
         for idx_lf, logical_file in enumerate(self.logical_files):
             yield logical_file.file_header_item.parent
@@ -125,17 +130,22 @@ class DLISFile:
             yield from logical_file._no_format_frame_data
 
             for multi_frame_data in multi_frame_data_objects[idx_lf]:
-                yield from multi_frame_data
+                if expand_frame_data:
+                    yield from multi_frame_data
+                else:
+                    yield multi_frame_data
 
     def generate_logical_records(
         self,
         chunk_size: Optional[int],
         data: Optional[data_form_type] = None,
+        expand_frame_data: bool = True,
         **kwargs: Any,
     ) -> SizedGenerator:
         """Iterate over all logical records defined in the file.
 
-        Yields: EFLR and IFLR objects defined for the file.
+        Yields: EFLR and IFLR objects defined for the file. If expand_frame_data is False, the FrameData of each frame
+        are represented by a single MultiFrameData object instead (still counted as that many records in the length).
 
         Note: Storage Unit Label should be added to the file separately before adding other records.
         """
@@ -165,16 +175,16 @@ class DLISFile:
                 ]
             )
 
+        # number of logical records yielded by the generator (each EFLR set is a single logical record)
         n = 0
-        for eflr_set_type in self._eflr_sets:
-            n += len(list(self._eflr_sets.get_all_items_for_set_type(eflr_set_type)))
-
         for idx_lf, logical_file in enumerate(self.logical_files):
-            for mfd in multi_frame_data_objects[idx_lf]:
-                n += len(mfd)
+            n += 1  # file header
+            n += sum(len(set_dict) for set_type, set_dict in logical_file._eflr_sets.items()
+                     if set_type is not eflr_types.FileHeaderSet)
             n += len(logical_file._no_format_frame_data)
+            n += sum(len(mfd) for mfd in multi_frame_data_objects[idx_lf])
 
-        return SizedGenerator(self.generator(multi_frame_data_objects), size=n)
+        return SizedGenerator(self.generator(multi_frame_data_objects, expand_frame_data=expand_frame_data), size=n)
 
     def write(
         self,
@@ -211,6 +221,7 @@ class DLISFile:
                 data=data,
                 from_idx=from_idx,
                 to_idx=to_idx,
+                expand_frame_data=False,
             )
 
             writer = DLISWriter(

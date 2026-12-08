@@ -1,12 +1,13 @@
 import logging
 import struct
-from progressbar import progressbar
+from progressbar import ProgressBar
 from typing import Optional, Sequence
 from pathlib import Path
 
 from dliswriter.utils.internal.internal_enums import RepresentationCode
 from dliswriter.utils.internal.types import file_name_type, number_type, bytes_type
 from dliswriter.logical_record.misc import StorageUnitLabel
+from dliswriter.file.multi_frame_data import MultiFrameData
 
 logger = logging.getLogger(__name__)
 
@@ -106,6 +107,11 @@ class BufferedOutput:
         if self._bts and len(self._bts) + size > self._buffer_size:
             self.pass_bytes_to_writer()  # also sets up a new output buffer
             logger.debug(f"Making new output chunk; current total output size is {self._writer.total_size}")
+
+        if size > self._buffer_size:
+            # the bytes would not fit even in an empty buffer; pass them to the writer directly
+            self._writer.write_bytes(bts, size)
+            return
 
         self._bts += bts
 
@@ -215,7 +221,10 @@ class DLISWriter:
         Otherwise, a RuntimeError is raised.
 
         Args:
-            logical_records     :   Logical records to become part of the file.
+            logical_records     :   Logical records to become part of the file. Can also contain MultiFrameData
+                                    objects, standing for all the FrameData of a frame (counted as that many logical
+                                    records in the length of the sequence); their visible records are created for
+                                    whole chunks of data at once, which is much faster.
             output_chunk_size   :   Size of the buffers accumulating file bytes before file write action is called.
         """
 
@@ -236,11 +245,24 @@ class DLISWriter:
         logger.info("Creating & writing visible records of the DLIS...")
         add_bytes = output.add_bytes
         make_visible_record = self._make_visible_record
-        for lr in progressbar(logical_records, max_value=len(logical_records)):
+        n_done = 0
+        bar = ProgressBar(max_value=len(logical_records)).start()
+        for lr in logical_records:
+            if isinstance(lr, MultiFrameData):
+                # all FrameData of a frame: create the visible records for whole chunks of rows at once
+                for bts, n_records in lr.make_visible_records(max_lr_segment_size, make_visible_record):
+                    add_bytes(memoryview(bts), bts.size)  # memoryview: appended to a bytearray as raw bytes
+                    n_done += n_records
+                    bar.update(n_done)
+                continue
+
             # represent a logical record as bytes; split it segments as needed
             for segment, segment_size in lr.represent_as_bytes().make_segments(max_lr_segment_size):
                 # wrap each segment's bytes in a separate visible record and write the VR to the file
                 add_bytes(make_visible_record(segment, segment_size), segment_size + 4)
+            n_done += 1
+            bar.update(n_done)
+        bar.finish()
         output.pass_bytes_to_writer()  # pass the remaining bytes kept in the output buffer (not full atm) to the writer
 
         # summarise
