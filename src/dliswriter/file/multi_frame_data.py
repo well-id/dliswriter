@@ -66,8 +66,14 @@ class MultiFrameData:
         """Set up iteration over FrameData objects (to be) defined based on the data."""
 
         self._i = 0
-        self._data_item_generator = self._data_source.make_chunked_generator(chunk_rows=self._chunk_rows)
+        self._data_item_generator = self._encoded_rows()
         return self
+
+    def _encoded_rows(self) -> Generator[bytes, None, None]:
+        """Yield consecutive data rows, converted to bytes (in chunks, for efficiency)."""
+
+        for chunk in self._data_source.make_chunk_generator(chunk_rows=self._chunk_rows):
+            yield from FrameData.encode_rows(chunk)
 
     def __next__(self) -> FrameData:
         """Return a next FrameData object in the iteration."""
