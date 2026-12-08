@@ -40,6 +40,31 @@ def test_output_chunk_size_does_not_change_file(tmp_path: Path, n_cols: int, out
         assert np.array_equal(f.frames[0].curves()['IMAGE'].reshape(50, n_cols), data)
 
 
+@pytest.mark.parametrize('as_structured_array', (True, False))
+@pytest.mark.parametrize('input_chunk_size', (None, 3))
+@pytest.mark.parametrize(('from_idx', 'to_idx'), ((3, 7), (0, 4), (6, None)))
+def test_write_with_from_and_to_idx(tmp_path: Path, as_structured_array: bool, input_chunk_size: Optional[int],
+                                    from_idx: int, to_idx: Optional[int]) -> None:
+    """Only the rows between from_idx and to_idx are written, whatever the form of the source data."""
+
+    arr = np.zeros(10, dtype=[('X', np.float64), ('Y', np.float32)])
+    arr['X'] = np.arange(10)
+    arr['Y'] = np.arange(10) * 10
+    data = arr if as_structured_array else {'X': arr['X'], 'Y': arr['Y']}
+
+    df = DLISFile()
+    lf = df.add_logical_file()
+    lf.add_origin("ORIGIN")
+    lf.add_frame("FRAME", channels=[lf.add_channel("X"), lf.add_channel("Y")])
+    path = tmp_path / 'subset.dlis'
+    df.write(path, data=data, from_idx=from_idx, to_idx=to_idx, input_chunk_size=input_chunk_size)
+
+    with load_dlis(path) as f:
+        curves = f.frames[0].curves()
+        assert np.array_equal(curves['X'], arr['X'][from_idx:to_idx])
+        assert np.array_equal(curves['Y'], arr['Y'][from_idx:to_idx])
+
+
 def test_buffered_output(tmp_path: Path) -> None:
     """Bytes are passed to the writer when the buffer would overflow, and only then."""
 
