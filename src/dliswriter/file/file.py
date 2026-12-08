@@ -85,8 +85,6 @@ class DLISFile:
             max_record_length=max_record_length,
         )
 
-        self._eflr_sets = EFLRSetsDict()
-
     @property
     def storage_unit_label(self) -> StorageUnitLabel:
         """Storage Unit Label of the DLIS."""
@@ -271,7 +269,7 @@ class LogicalFile:
 
         self.physical_file = physical_file
 
-        # Having a _eflr_sets also in the logical file allows for checks that don't relate to the whole DLIS file
+        # EFLR sets (and hence EFLR objects) belong to a single logical file; each logical file is independent of others
         self._eflr_sets = EFLRSetsDict()
 
         fh_set = eflr_types.FileHeaderSet()
@@ -379,10 +377,9 @@ class LogicalFile:
             origin_reference    :   origin_reference of the Origin this record belongs to.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.AxisSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         ax = eflr_types.AxisItem(
             name=name,
@@ -452,10 +449,9 @@ class LogicalFile:
             A configured calibration object.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.CalibrationSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         c = eflr_types.CalibrationItem(
             name=name,
@@ -532,10 +528,9 @@ class LogicalFile:
             A configured calibration coefficient item.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.CalibrationCoefficientSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         c = eflr_types.CalibrationCoefficientItem(
             name=name,
@@ -664,10 +659,9 @@ class LogicalFile:
             A configured CalibrationMeasurementItem instance.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.CalibrationMeasurementSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         m = eflr_types.CalibrationMeasurementItem(
             name=name,
@@ -757,11 +751,9 @@ class LogicalFile:
             channel_name=name, dataset_name=dataset_name
         )
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.ChannelSet, set_name=set_name
         )
-
-        self._eflr_sets.try_add_set(parent)
 
         ch = eflr_types.ChannelItem(
             name,
@@ -833,10 +825,9 @@ class LogicalFile:
             A configured comment item.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.CommentSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         c = eflr_types.CommentItem(
             name=name,
@@ -899,10 +890,9 @@ class LogicalFile:
             A configured computation item.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.ComputationSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         c = eflr_types.ComputationItem(
             name=name,
@@ -1006,10 +996,9 @@ class LogicalFile:
             A configured EquipmentItem instance.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.EquipmentSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         eq = eflr_types.EquipmentItem(
             name=name,
@@ -1128,10 +1117,9 @@ class LogicalFile:
                 f"got types: {', '.join(str(type(c)) for c in channels)}"
             )
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.FrameSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         fr = eflr_types.FrameItem(
             name,
@@ -1177,19 +1165,16 @@ class LogicalFile:
             A configured group item.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.GroupSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         g = eflr_types.GroupItem(
             name=name,
             description=description,
             object_list=object_list,
             group_list=group_list,
-            parent=self.physical_file._eflr_sets.get_or_make_set(
-                eflr_types.GroupSet, set_name=set_name
-            ),
+            parent=parent,
             origin_reference=origin_reference or self.default_origin_reference,
         )
 
@@ -1267,10 +1252,9 @@ class LogicalFile:
             A configured Long Name item.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.LongNameSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         ln = eflr_types.LongNameItem(
             name=name,
@@ -1326,10 +1310,9 @@ class LogicalFile:
             A configured message.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.MessageSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         m = eflr_types.MessageItem(
             name=name,
@@ -1380,10 +1363,9 @@ class LogicalFile:
             A configured no-format item.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.NoFormatSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         nf = eflr_types.NoFormatItem(
             name=name,
@@ -1539,10 +1521,9 @@ class LogicalFile:
             A configured OriginItem instance.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.OriginSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         origins: list[eflr_types.OriginItem] = list(self._eflr_sets.get_all_items_for_set_type(eflr_types.OriginSet))
         new_origin_ref = self.next_available_origin_ref(origin_reference, origins)
@@ -1605,12 +1586,11 @@ class LogicalFile:
         logger.info(
             f"Assigning origin reference {origin_reference} to all EFLR items without origin reference defined"
         )
-        for eflr_sets in (self._eflr_sets, self.physical_file._eflr_sets):
-            for eflr_set_dict in eflr_sets.values():
-                for eflr_set in eflr_set_dict.values():
-                    for eflr_item in eflr_set.get_all_eflr_items():
-                        if eflr_item.origin_reference is None:
-                            eflr_item.origin_reference = origin_reference
+        for eflr_set_dict in self._eflr_sets.values():
+            for eflr_set in eflr_set_dict.values():
+                for eflr_item in eflr_set.get_all_eflr_items():
+                    if eflr_item.origin_reference is None:
+                        eflr_item.origin_reference = origin_reference
 
         # Not enlisted in the sets. See Issue #
         self.file_header_item.origin_reference = origin_reference
@@ -1656,10 +1636,9 @@ class LogicalFile:
             A configured ParameterItem instance.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.ParameterSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         p = eflr_types.ParameterItem(
             name=name,
@@ -1773,10 +1752,9 @@ class LogicalFile:
             A configured Path instance.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.PathSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         p = eflr_types.PathItem(
             name=name,
@@ -1849,10 +1827,9 @@ class LogicalFile:
             A configured ProcessItem instance.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.ProcessSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         p = eflr_types.ProcessItem(
             name=name,
@@ -1909,10 +1886,9 @@ class LogicalFile:
             A configured splice.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.SpliceSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         sp = eflr_types.SpliceItem(
             name=name,
@@ -1966,10 +1942,9 @@ class LogicalFile:
             A configured tool.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.ToolSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         t = eflr_types.ToolItem(
             name=name,
@@ -2052,10 +2027,9 @@ class LogicalFile:
             A configured WellReferencePointItem instance.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.WellReferencePointSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         w = eflr_types.WellReferencePointItem(
             name=name,
@@ -2118,10 +2092,9 @@ class LogicalFile:
             A configured zone, added to the DLIS.
         """
 
-        parent = self.physical_file._eflr_sets.get_or_make_set(
+        parent = self._eflr_sets.get_or_make_set(
             eflr_types.ZoneSet, set_name=set_name
         )
-        self._eflr_sets.try_add_set(parent)
 
         z = eflr_types.ZoneItem(
             name=name,
@@ -2129,9 +2102,7 @@ class LogicalFile:
             domain=domain,
             maximum=maximum,
             minimum=minimum,
-            parent=self.physical_file._eflr_sets.get_or_make_set(
-                eflr_types.ZoneSet, set_name=set_name
-            ),
+            parent=parent,
             origin_reference=origin_reference or self.default_origin_reference,
         )
 
