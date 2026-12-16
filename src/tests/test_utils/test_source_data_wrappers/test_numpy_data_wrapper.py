@@ -174,6 +174,56 @@ def test_load_chunk_alternative_mapping(data: np.ndarray, start: int, stop: int)
     assert (chunk['MD'] == data['depth'][start:stop]).all()
 
 
+# default mapping: chunks are sliced from the source array directly; alternative mapping: data are copied
+load_chunk_mappings = pytest.mark.parametrize('mapping', (None, {'RPM': 'rpm', 'MD': 'depth'}))
+
+
+@load_chunk_mappings
+@pytest.mark.parametrize(('from_idx', 'to_idx', 'start', 'stop'), (
+        (10, None, 0, 5),
+        (10, 30, 2, 20),
+        (10, 30, 3, None),
+        (45, None, 0, None),
+        (0, 20, 5, None),
+))
+def test_load_chunk_with_from_and_to_idx(data: np.ndarray, mapping: Union[dict, None], from_idx: int,
+                                         to_idx: Union[int, None], start: int, stop: Union[int, None]) -> None:
+    """Check that start and stop are relative to from_idx, and that stop=None means up to to_idx."""
+
+    w = NumpyDataWrapper(data, mapping=mapping, from_idx=from_idx, to_idx=to_idx)
+    chunk = w.load_chunk(start, stop)
+
+    expected = data[from_idx:to_idx][start:stop]
+    depth_name = 'depth' if mapping is None else 'MD'
+    assert chunk.size == expected.size
+    assert (chunk[depth_name] == expected['depth']).all()
+
+
+@load_chunk_mappings
+@pytest.mark.parametrize(('start', 'stop'), ((-1, 5), (25, None), (0, 21), (5, 4)))
+def test_load_chunk_out_of_bounds(data: np.ndarray, mapping: Union[dict, None], start: int,
+                                  stop: Union[int, None]) -> None:
+    """Check that a ValueError is raised for chunk bounds outside the range of rows defined by from_idx and to_idx."""
+
+    w = NumpyDataWrapper(data, mapping=mapping, from_idx=10, to_idx=30)  # 20 rows
+
+    with pytest.raises(ValueError):
+        w.load_chunk(start, stop)
+
+
+@load_chunk_mappings
+@pytest.mark.parametrize('chunk_rows', (None, 3, 7, 100))
+def test_chunk_generator_with_from_and_to_idx(data: np.ndarray, mapping: Union[dict, None],
+                                              chunk_rows: Union[int, None]) -> None:
+    """Check that chunks generated from the wrapper cover exactly the rows between from_idx and to_idx."""
+
+    w = NumpyDataWrapper(data, mapping=mapping, from_idx=12, to_idx=35)
+    chunks = np.concatenate(list(w.make_chunk_generator(chunk_rows)))
+
+    depth_name = 'depth' if mapping is None else 'MD'
+    assert (chunks[depth_name] == data['depth'][12:35]).all()
+
+
 @pytest.mark.parametrize(("from_idx", "to_idx"), ((0, 30), (40, None)))
 def test_getitem_default_mapping(data: np.ndarray, from_idx: int, to_idx: Union[int, None]) -> None:
     w = NumpyDataWrapper(data, from_idx=from_idx, to_idx=to_idx)
