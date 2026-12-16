@@ -146,7 +146,7 @@ class Attribute:
         return self._units
 
     @units.setter
-    def units(self, units: str) -> None:
+    def units(self, units: Union[str, None]) -> None:
         """Set new units for the attribute."""
 
         if not self._units_settable:

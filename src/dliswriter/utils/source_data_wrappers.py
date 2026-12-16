@@ -306,11 +306,11 @@ class NumpyDataWrapper(SourceDataWrapper):
 
         """
 
-        self._check_source_arr(arr)
+        names = self._check_source_arr(arr)
 
         if not mapping:
             # default mapping: 1 to 1 for all existing data type names
-            mapping = {k: k for k in arr.dtype.names}
+            mapping = {k: k for k in names}
 
         super().__init__(arr, mapping, known_dtypes=known_dtypes, from_idx=from_idx, to_idx=to_idx)
 
@@ -335,8 +335,15 @@ class NumpyDataWrapper(SourceDataWrapper):
         return super().load_chunk(start, stop)
 
     @staticmethod
-    def _check_source_arr(arr: np.ndarray) -> None:
-        """Check that the input array is a structured, 1D numpy array."""
+    def _check_source_arr(arr: np.ndarray) -> tuple[str, ...]:
+        """Check that the input array is a structured, 1D numpy array.
+
+        Args:
+            arr :   Array to check.
+
+        Returns:
+            Names of the data sets defined in the array's dtype.
+        """
 
         if not isinstance(arr, np.ndarray):
             raise TypeError(f"Expected a numpy.ndarray; got {type(arr)}")
@@ -346,6 +353,8 @@ class NumpyDataWrapper(SourceDataWrapper):
 
         if not arr.dtype.names:
             raise ValueError("Input must be a structured numpy array")
+
+        return arr.dtype.names
 
 
 class DictDataWrapper(SourceDataWrapper):

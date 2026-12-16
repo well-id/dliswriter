@@ -10,7 +10,8 @@ def test_adding_origin_after_other_objects() -> None:
     ch_depth = lf.add_channel(name="depth")
     ch_rpm = lf.add_channel(name="surface rpm")
 
-    assert lf.default_origin_reference is None
+    origin_reference_before = lf.default_origin_reference
+    assert origin_reference_before is None
     origin = lf.add_origin("DEFINING ORIGIN", file_set_number=38)
     assert lf.default_origin_reference == 0
 
@@ -51,7 +52,8 @@ def test_multiple_origins() -> None:
     df = DLISFile(storage_unit_label=make_sul())
     lf = df.add_logical_file(file_header=make_file_header())
 
-    assert lf.default_origin_reference is None
+    origin_reference_before = lf.default_origin_reference
+    assert origin_reference_before is None
     origin1 = lf.add_origin("MAIN ORIGIN", origin_reference=23)
     assert lf.default_origin_reference == 23
     axis1 = lf.add_axis("AX1")
