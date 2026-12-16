@@ -1,0 +1,90 @@
+name: Linting and testing
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Increase this value to discard the cached conda environment and reinstall all dependencies.
+  FORCE_REINSTALL_COUNTER: 0
+
+jobs:
+  build:
+
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        python-version: ["3.12", "3.13", "3.14"]
+
+    defaults:
+      run:
+        # A login shell on both runners, so the conda hook written by setup-miniconda is loaded.
+        shell: bash -el {0}
+
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Miniforge
+        uses: conda-incubator/setup-miniconda@v4
+        with:
+          miniforge-version: latest
+          activate-environment: ""
+          auto-activate: "false"
+      - name: Restore conda environment
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/conda-env
+          key: conda-${{ runner.os }}-py${{ matrix.python-version }}-${{ hashFiles('environment.yaml') }}-${{ env.FORCE_REINSTALL_COUNTER }}
+      - name: Show cache status
+        run: |
+          if [ "${{ steps.cache.outputs.cache-hit }}" == "true" ]; then
+            STATUS="✅ Cache hit: restored ${{ steps.cache.outputs.cache-matched-key }}"
+          else
+            STATUS="❌ Cache miss: installing dependencies for ${{ steps.cache.outputs.cache-primary-key }}"
+          fi
+          echo "$STATUS"
+          echo "$STATUS" >> "$GITHUB_STEP_SUMMARY"
+      - name: Install dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
+        run: |
+          conda config --set channel_priority strict
+          conda create --prefix ~/conda-env --yes python=${{ matrix.python-version }}
+          # environment.yaml only asks for python>=3.9. Without this pin the solver may replace the
+          # interpreter during the update, and every matrix entry then tests the same version.
+          echo "python ${{ matrix.python-version }}.*" > ~/conda-env/conda-meta/pinned
+          conda env update --file environment.yaml --prefix ~/conda-env
+      - name: Save conda environment
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/conda-env
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Show conda environment
+        run: |
+          conda activate ~/conda-env
+          python --version
+          conda list
+      - name: Lint with Flake8
+        run: |
+          conda activate ~/conda-env
+          cd src
+          flake8
+      - name: Type check with mypy
+        run: |
+          conda activate ~/conda-env
+          cd src
+          mypy .
+      - name: Test with pytest
+        run: |
+          conda activate ~/conda-env
+          pytest

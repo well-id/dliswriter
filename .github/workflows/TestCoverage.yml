@@ -1,34 +1,80 @@
-
 name: test coverage
-on: [pull_request]
+on:
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Increase this value to discard the cached conda environment and reinstall all dependencies.
+  FORCE_REINSTALL_COUNTER: 0
+  PYTHON_VERSION: "3.12"
 
 jobs:
   coverage:
-    runs-on: windows-latest
+
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    defaults:
+      run:
+        # A login shell, so the conda hook written by setup-miniconda is loaded.
+        shell: bash -el {0}
+
     steps:
-      - uses: actions/checkout@v3
-      - name: Set up Python 3.11
-        uses: actions/setup-python@v4
+      - uses: actions/checkout@v7
+      - name: Install Miniforge
+        uses: conda-incubator/setup-miniconda@v4
         with:
-          python-version: "3.11"
+          miniforge-version: latest
+          activate-environment: ""
+          auto-activate: "false"
+      - name: Restore conda environment
+        id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/conda-env
+          key: coverage-${{ runner.os }}-py${{ env.PYTHON_VERSION }}-${{ hashFiles('environment.yaml') }}-${{ env.FORCE_REINSTALL_COUNTER }}
+      - name: Show cache status
+        run: |
+          if [ "${{ steps.cache.outputs.cache-hit }}" == "true" ]; then
+            STATUS="✅ Cache hit: restored ${{ steps.cache.outputs.cache-matched-key }}"
+          else
+            STATUS="❌ Cache miss: installing dependencies for ${{ steps.cache.outputs.cache-primary-key }}"
+          fi
+          echo "$STATUS"
+          echo "$STATUS" >> "$GITHUB_STEP_SUMMARY"
       - name: Install dependencies
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
-          C:\Miniconda\condabin\conda.bat update -n base -c defaults conda
-          C:\Miniconda\condabin\conda.bat config --add channels conda-forge
-          C:\Miniconda\condabin\conda.bat config --set channel_priority strict
-          C:\Miniconda\condabin\conda.bat env update --file environment.yaml --name base
-          C:\Miniconda\condabin\conda.bat activate base
-          C:\Miniconda\condabin\conda.bat install coverage
-          C:\Miniconda\condabin\conda.bat init powershell
-      - id: check-coverage
-        name: Check coverage
+          conda config --set channel_priority strict
+          conda create --prefix ~/conda-env --yes python=${{ env.PYTHON_VERSION }}
+          # environment.yaml only asks for python>=3.9. Without this pin the solver may replace the
+          # interpreter during the update.
+          echo "python ${{ env.PYTHON_VERSION }}.*" > ~/conda-env/conda-meta/pinned
+          conda env update --file environment.yaml --prefix ~/conda-env
+          conda install --prefix ~/conda-env --yes coverage
+      - name: Save conda environment
+        if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ~/conda-env
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      - name: Check coverage
         run: |
-          # Activate the testenv environment
-          C:\Miniconda\condabin\conda.bat activate base
-          C:\Miniconda\condabin\conda.bat list
+          conda activate ~/conda-env
           coverage run -m pytest
-          echo "pcov=$(coverage report --format total)" | Out-File -FilePath $env:GITHUB_ENV -Append
+          coverage report
+          echo "pcov=$(coverage report --format total)" >> "$GITHUB_ENV"
       - name: Create badge
+        # Pull requests from forks cannot read repository secrets, so the badge step fails for them.
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: schneegans/dynamic-badges-action@v1.7.0
         with:
           auth: ${{ secrets.TEST_COVERAGE_GIST }}
