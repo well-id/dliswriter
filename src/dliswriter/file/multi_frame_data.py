@@ -132,10 +132,8 @@ class MultiFrameData:
         """
 
         frame_number = 1  # number of the next frame to be processed
-        n_rows_remaining = self._data_source.n_rows
 
         for chunk in self._data_source.make_chunk_generator(chunk_rows=self._chunk_rows):
-            chunk = chunk[:n_rows_remaining]
             n = chunk.shape[0]
             if not n:
                 break
@@ -153,7 +151,6 @@ class MultiFrameData:
                         rows[start:stop], frame_number + start, uvari_range, max_lr_segment_size, make_visible_record)
 
             frame_number += n
-            n_rows_remaining -= n
 
     @staticmethod
     def _split_by_uvari_size(first_frame_number: int, n: int) \

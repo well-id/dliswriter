@@ -6,8 +6,6 @@ from dliswriter.utils.internal.internal_enums import RepresentationCode
 class SegmentAttributes:
     """Model metadata put in the header of each logical record segment."""
 
-    weights = [2 ** i for i in range(8)][::-1]  # weights used to sum up the flags to represent as bytes later
-
     def __init__(self, is_eflr: bool = False, is_first: bool = False, is_last: bool = False):
         """Initialise SegmentAttributes.
 
