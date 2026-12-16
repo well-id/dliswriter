@@ -1550,9 +1550,11 @@ class LogicalFile:
 
         logger.debug(f"origin_reference = {origin_reference},  new_origin_ref = {new_origin_ref}")
 
+        origin_ref = origin_reference or new_origin_ref
+
         o = eflr_types.OriginItem(
             name=name,
-            origin_reference=origin_reference or new_origin_ref,
+            origin_reference=origin_ref,
             file_set_number=file_set_number,
             file_set_name=file_set_name,
             file_id=self.file_header.header_id,
@@ -1595,7 +1597,7 @@ class LogicalFile:
                             eflr_item.origin_reference = o.origin_reference
 
             # Not enlisted in the sets. See Issue #
-            self.file_header_item.origin_reference = o.origin_reference
+            self.file_header_item.origin_reference = origin_ref
 
         return o
 
