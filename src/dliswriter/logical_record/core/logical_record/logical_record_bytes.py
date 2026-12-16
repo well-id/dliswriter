@@ -122,14 +122,14 @@ class LogicalRecordBytes:
         """
 
         start_pos = 0  # start from the beginning of the logical record bytes
-        remaining_size = self._size  # all bytes will be processed; self._size is assumed to always be >=12
+        remaining_size = self._size  # all bytes will be processed; an empty record yields no segments
 
         if max_n_bytes < 24:
             # minimal length of a logical record segment is 16 (of which 4 bytes are reserved for header),
             # so for the splitting to work correctly max_n_bytes must be >= 24, which is twice the min segment body size
             raise ValueError(f"Max size of a logical record segment body cannot be less than 24 (got {max_n_bytes})")
 
-        if remaining_size <= max_n_bytes:
+        if 0 < remaining_size <= max_n_bytes:
             # fast path - the most common case: the whole logical record fits in a single segment
             yield self.make_segment()
             return
