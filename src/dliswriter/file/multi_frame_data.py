@@ -25,6 +25,9 @@ _UVARI_RANGES: tuple[uvari_range_type, ...] = (
 #: approximate max size (in bytes) of a block of visible records produced at once from frame data
 _MAX_BLOCK_SIZE = 2 ** 24
 
+#: smallest block size the caller can ask for. Below this value the vectorisation stops paying off
+_MIN_BLOCK_SIZE = 2 ** 20
+
 
 class MultiFrameData:
     """Create a generator for FrameData objects with additional metadata and functionalities.
@@ -113,7 +116,8 @@ class MultiFrameData:
             origin_reference=self._origin_reference
         )
 
-    def make_visible_records(self, max_lr_segment_size: int, make_visible_record: make_vr_type) \
+    def make_visible_records(self, max_lr_segment_size: int, make_visible_record: make_vr_type,
+                             max_block_size: Optional[int] = None) \
             -> Generator[tuple[np.ndarray, int], None, None]:
         """Create visible records with all FrameData of the frame, processing whole chunks of data at once with numpy.
 
@@ -124,12 +128,19 @@ class MultiFrameData:
             max_lr_segment_size :   Max number of bytes in a logical record segment body (see LogicalRecordBytes).
             make_visible_record :   Function wrapping the bytes of a logical record segment (given with its size)
                                     in a visible record.
+            max_block_size      :   Max number of bytes to build at once, clamped to
+                                    [_MIN_BLOCK_SIZE, _MAX_BLOCK_SIZE]. If not given, _MAX_BLOCK_SIZE is used.
 
         Yields:
             2-tuples of:
                 np.ndarray  :   1D uint8 array with the bytes of consecutive visible records.
                 int         :   Number of FrameData (logical records) represented by these bytes.
         """
+
+        if max_block_size is None:
+            block_size = _MAX_BLOCK_SIZE
+        else:
+            block_size = min(max(max_block_size, _MIN_BLOCK_SIZE), _MAX_BLOCK_SIZE)
 
         frame_number = 1  # number of the next frame to be processed
 
@@ -148,7 +159,8 @@ class MultiFrameData:
                         rows[start:stop], frame_number + start, max_lr_segment_size, make_visible_record)
                 else:
                     yield from self._make_visible_record_blocks(
-                        rows[start:stop], frame_number + start, uvari_range, max_lr_segment_size, make_visible_record)
+                        rows[start:stop], frame_number + start, uvari_range, max_lr_segment_size,
+                        make_visible_record, block_size)
 
             frame_number += n
 
@@ -182,7 +194,8 @@ class MultiFrameData:
             yield np.frombuffer(vrs, dtype=np.uint8), 1
 
     def _make_visible_record_blocks(self, rows: np.ndarray, first_frame_number: int, uvari_range: uvari_range_type,
-                                    max_lr_segment_size: int, make_visible_record: make_vr_type) \
+                                    max_lr_segment_size: int, make_visible_record: make_vr_type,
+                                    max_block_size: int) \
             -> Generator[tuple[np.ndarray, int], None, None]:
         """Create visible records for rows (big-endian bytes) whose frame numbers all have the same UVARI size.
 
@@ -199,7 +212,7 @@ class MultiFrameData:
         template, body_positions = self._make_template(body_size, max_lr_segment_size, make_visible_record)
         single_segment = len(body_positions) == 1
 
-        rows_per_block = max(1, _MAX_BLOCK_SIZE // template.size)
+        rows_per_block = max(1, max_block_size // template.size)
 
         for block_start in range(0, rows.shape[0], rows_per_block):
             block_rows = rows[block_start:block_start + rows_per_block]
