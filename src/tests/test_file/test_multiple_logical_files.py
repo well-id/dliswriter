@@ -16,6 +16,7 @@ def _add_contents(lf: LogicalFile, suffix: str, n_rows: int, origin_reference: i
     lf.add_frame(f"FRAME{suffix}", channels=[index, values])
 
 
+@pytest.mark.filterwarnings("ignore:'input_chunk_size' is deprecated:DeprecationWarning")
 @pytest.mark.parametrize('chunk_size', (None, 5))
 def test_objects_and_data_separate(tmp_path: Path, chunk_size: int) -> None:
     """Each logical file contains its own objects and data only, referring to its own origin."""

@@ -43,6 +43,7 @@ def test_output_chunk_size_does_not_change_file(tmp_path: Path, n_cols: int, out
 
 
 @pytest.mark.parametrize('as_structured_array', (True, False))
+@pytest.mark.filterwarnings("ignore:'input_chunk_size' is deprecated:DeprecationWarning")
 @pytest.mark.parametrize('input_chunk_size', (None, 3))
 @pytest.mark.parametrize(('from_idx', 'to_idx'), ((3, 7), (0, 4), (6, None)))
 def test_write_with_from_and_to_idx(tmp_path: Path, as_structured_array: bool, input_chunk_size: Optional[int],

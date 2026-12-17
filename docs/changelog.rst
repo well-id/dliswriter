@@ -3,6 +3,11 @@ Changelog
 
 Unreleased
 ----------
+* Add an ``input_chunk_bytes`` argument to ``DLISFile.write``, expressing the size of the input data chunks in bytes.
+  Each frame translates it to a number of rows using the size of one row of its own data, so one value suits data
+  tables of different widths. The ``input_chunk_size`` argument, expressing that size as a number of rows,
+  is deprecated and will be removed in a future release
+  (`#12 <https://github.com/well-id/dliswriter/issues/12>`_).
 * Count ``copy_number`` of an ``EFLRItem`` over all ``EFLRSet`` instances of its type in the logical file.
   Two items of the same type and name in sets with different ``set_name`` previously got the same copy number,
   which made references to them ambiguous (`#19 <https://github.com/well-id/dliswriter/issues/19>`_).

@@ -36,13 +36,16 @@ class MultiFrameData:
     SourceDataObject (specifying numerical data, channel names, data types etc.)
     """
 
-    def __init__(self, frame: FrameItem, data: SourceDataWrapper, chunk_size: Optional[int] = None):
+    def __init__(self, frame: FrameItem, data: SourceDataWrapper, chunk_size: Optional[int] = None,
+                 chunk_bytes: Optional[int] = None):
         """Initialise MultiFrameData object.
 
         Args:
             frame       :   FrameObject instance the data refer to.
             data        :   Data (with basic metadata) to be included.
             chunk_size  :   Size (in number of rows) of chunks in which source data should be loaded when iterated over.
+            chunk_bytes :   Size (in bytes) of those chunks, converted to a number of rows using the size of one row
+                            of this frame's data. Cannot be given together with 'chunk_size'.
         """
 
         super().__init__()
@@ -50,6 +53,12 @@ class MultiFrameData:
         self._check_type(frame, FrameItem)
         self._check_type(data, SourceDataWrapper)
         self._check_type(chunk_size, int, type(None))
+
+        if chunk_size is not None and chunk_bytes is not None:
+            raise ValueError("'chunk_size' and 'chunk_bytes' cannot both be specified")
+
+        if chunk_bytes is not None:
+            chunk_size = data.n_rows_per_chunk(chunk_bytes)
 
         frame_channel_names = tuple(c.name for c in frame.channels.value)
         data_channel_names = data.dtype.names

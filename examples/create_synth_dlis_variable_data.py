@@ -22,8 +22,8 @@ def make_parser() -> ArgumentParser:
     parser.add_argument('-ofn', '--output-file-name', help='Output file name', required=True)
     parser.add_argument('--time-based', action='store_true', default=False,
                         help="Make a time-based DLIS file (default is depth-based)")
-    parser.add_argument('--input-chunk-size', default=1e5, type=float,
-                        help="Chunk size (number of rows) for the input data to be processed in")
+    parser.add_argument('--input-chunk-bytes', default=2 ** 24, type=float,
+                        help="Size (in bytes) of the chunks in which the input data will be loaded")
     parser.add_argument('--output-chunk-size', default=2 ** 32, type=float,
                         help="Size (in bytes) of the chunks in which the output file will be created")
     parser.add_argument('--overwrite', action='store_true', default=False,
@@ -115,7 +115,7 @@ def main() -> None:
 
     df.write(
         pargs.output_file_name,
-        input_chunk_size=int(pargs.input_chunk_size),
+        input_chunk_bytes=int(pargs.input_chunk_bytes),
         output_chunk_size=int(pargs.output_chunk_size)
     )
 

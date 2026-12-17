@@ -8,6 +8,7 @@ import numpy as np
 from timeit import timeit
 from datetime import timedelta, datetime
 import logging
+import warnings
 
 from dliswriter.utils.source_data_wrappers import DictDataWrapper, SourceDataWrapper
 from dliswriter.utils.internal.types import (
@@ -138,6 +139,7 @@ class DLISFile:
         chunk_size: Optional[int],
         data: Optional[data_form_type] = None,
         expand_frame_data: bool = True,
+        chunk_bytes: Optional[int] = None,
         **kwargs: Any,
     ) -> SizedGenerator:
         """Iterate over all logical records defined in the file.
@@ -168,7 +170,7 @@ class DLISFile:
             multi_frame_data_objects.append(
                 [
                     logical_file._make_multi_frame_data(
-                        fr, chunk_size=chunk_size, data=data, **kwargs
+                        fr, chunk_size=chunk_size, chunk_bytes=chunk_bytes, data=data, **kwargs
                     )
                     for fr in frame_items[idx_lf]
                 ]
@@ -200,19 +202,38 @@ class DLISFile:
         from_idx: int = 0,
         to_idx: Optional[int] = None,
         show_progress: bool = True,
+        input_chunk_bytes: Optional[int] = None,
     ) -> None:
         """Create a DLIS file form the current specifications.
 
         Args:
             dlis_file_name          :   Name of the file to be created.
             input_chunk_size        :   Size of the chunks (in rows) in which input data will be loaded to be processed.
+                                        Deprecated: use 'input_chunk_bytes' instead.
             output_chunk_size       :   Size of the buffers accumulating file bytes before file write action is called.
             data                    :   Data for channels - if not specified when channels were added.
             from_idx                :   Index from which the data should be loaded (or number of initial rows
                                         to ignore).
             to_idx                  :   Index up to which data should be loaded.
             show_progress           :   If True, display a progress bar on the standard error stream.
+            input_chunk_bytes       :   Size (in bytes) of the chunks in which input data will be loaded to be
+                                        processed. Each frame converts it to a number of rows using the size of one row
+                                        of its own data. Cannot be given together with 'input_chunk_size'.
+
+        Raises:
+            ValueError  :   If both 'input_chunk_size' and 'input_chunk_bytes' are specified.
         """
+
+        if input_chunk_size is not None:
+            if input_chunk_bytes is not None:
+                raise ValueError("'input_chunk_size' and 'input_chunk_bytes' cannot both be specified")
+
+            warnings.warn(
+                "'input_chunk_size' is deprecated and will be removed in a future release; "
+                "use 'input_chunk_bytes' instead, which does not depend on the size of a data row",
+                DeprecationWarning,
+                stacklevel=2,
+            )
 
         def timed_func() -> None:
             """Perform the action of creating a DLIS file.
@@ -225,6 +246,7 @@ class DLISFile:
 
             logical_records = self.generate_logical_records(
                 chunk_size=input_chunk_size,
+                chunk_bytes=input_chunk_bytes,
                 data=data,
                 from_idx=from_idx,
                 to_idx=to_idx,

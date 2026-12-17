@@ -75,6 +75,30 @@ class SourceDataWrapper(ABC):
 
         return self._dtype
 
+    @property
+    def row_bytes(self) -> int:
+        """Number of bytes a single row of the loaded data occupies."""
+
+        return int(self._dtype.itemsize)
+
+    def n_rows_per_chunk(self, chunk_bytes: int) -> int:
+        """Number of data rows fitting in a chunk of the given size in bytes.
+
+        Args:
+            chunk_bytes :   Maximal size of a chunk of the loaded data, in bytes.
+
+        Returns:
+            The number of rows, at least 1 (a single row is loaded even if it is larger than the given size).
+        """
+
+        if not isinstance(chunk_bytes, int) or isinstance(chunk_bytes, bool):
+            raise TypeError(f"Chunk size in bytes must be an integer; got {type(chunk_bytes)}: {chunk_bytes}")
+
+        if chunk_bytes < 1:
+            raise ValueError(f"Chunk size in bytes must be a positive integer; got {chunk_bytes}")
+
+        return max(1, chunk_bytes // self.row_bytes)
+
     @staticmethod
     def determine_dtypes(data_object: data_source_type, mapping: dict[str, str],
                          known_dtypes: Optional[dict[str, numpy_dtype_type]] = None) -> np.dtype:
