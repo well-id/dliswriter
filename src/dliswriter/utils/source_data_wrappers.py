@@ -413,10 +413,12 @@ class NumpyDataWrapper(SourceDataWrapper):
         if arr.ndim > 1:
             raise ValueError("Source array must be 1-dimensional")
 
-        if not arr.dtype.names:
+        names = arr.dtype.names
+        if not names:
             raise ValueError("Input must be a structured numpy array")
 
-        return arr.dtype.names
+        # built into a new tuple rather than returned directly: older numpy versions type 'names' as Any
+        return tuple(names)
 
 
 class DictDataWrapper(SourceDataWrapper):
