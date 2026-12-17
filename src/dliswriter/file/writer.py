@@ -1,6 +1,6 @@
 import logging
 import struct
-from progressbar import ProgressBar
+from progressbar import NullBar, ProgressBar
 from typing import Optional
 from pathlib import Path
 
@@ -215,8 +215,8 @@ class DLISWriter:
         self._byte_writer.write_bytes(sul.represent_as_bytes().bts)
         self._sul_written = True
 
-    def write_logical_records(self, logical_records: SizedGenerator,
-                              output_chunk_size: Optional[number_type]) -> None:
+    def write_logical_records(self, logical_records: SizedGenerator, output_chunk_size: Optional[number_type],
+                              show_progress: bool = True) -> None:
         """Write the provided logical records to the file.
 
         Note: write_storage_unit_label MUST be called BEFORE calling this method.
@@ -228,6 +228,7 @@ class DLISWriter:
                                     are created for whole chunks of data at once, which is much faster.
                                     Its 'n_records' is the number of logical records they stand for.
             output_chunk_size   :   Size of the buffers accumulating file bytes before file write action is called.
+            show_progress       :   If True, display a progress bar on the standard error stream.
         """
 
         if not self._sul_written:
@@ -249,7 +250,8 @@ class DLISWriter:
         make_visible_record = self._make_visible_record
         n_done = 0
         n_total_records = logical_records.n_records
-        bar = ProgressBar(max_value=n_total_records).start()
+        bar_class = ProgressBar if show_progress else NullBar
+        bar = bar_class(max_value=n_total_records).start()
         for lr in logical_records:
             if isinstance(lr, MultiFrameData):
                 # all FrameData of a frame: create the visible records for whole chunks of rows at once

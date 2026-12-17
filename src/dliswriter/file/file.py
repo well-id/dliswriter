@@ -199,6 +199,7 @@ class DLISFile:
         data: Optional[data_form_type] = None,
         from_idx: int = 0,
         to_idx: Optional[int] = None,
+        show_progress: bool = True,
     ) -> None:
         """Create a DLIS file form the current specifications.
 
@@ -210,6 +211,7 @@ class DLISFile:
             from_idx                :   Index from which the data should be loaded (or number of initial rows
                                         to ignore).
             to_idx                  :   Index up to which data should be loaded.
+            show_progress           :   If True, display a progress bar on the standard error stream.
         """
 
         def timed_func() -> None:
@@ -235,7 +237,7 @@ class DLISFile:
             )
             writer.write_storage_unit_label(self.storage_unit_label)
             writer.write_logical_records(
-                logical_records, output_chunk_size=output_chunk_size
+                logical_records, output_chunk_size=output_chunk_size, show_progress=show_progress
             )
 
         exec_time = timeit(timed_func, number=1)
@@ -1661,11 +1663,11 @@ class LogicalFile:
             eflr_types.WellReferencePointItem
         ] = None,
         value: OptAttrSetupType[ListOrTuple[eflr_types.ChannelItem]] = None,
-        borehole_depth: OptAttrSetupType[number_type] = None,
-        vertical_depth: OptAttrSetupType[number_type] = None,
-        radial_drift: OptAttrSetupType[number_type] = None,
-        angular_drift: OptAttrSetupType[number_type] = None,
-        time: OptAttrSetupType[number_type] = None,
+        borehole_depth: OptAttrSetupType[Union[number_type, eflr_types.ChannelItem]] = None,
+        vertical_depth: OptAttrSetupType[Union[number_type, eflr_types.ChannelItem]] = None,
+        radial_drift: OptAttrSetupType[Union[number_type, eflr_types.ChannelItem]] = None,
+        angular_drift: OptAttrSetupType[Union[number_type, eflr_types.ChannelItem]] = None,
+        time: OptAttrSetupType[Union[dtime_or_number_type, eflr_types.ChannelItem]] = None,
         depth_offset: OptAttrSetupType[number_type] = None,
         measure_point_offset: OptAttrSetupType[number_type] = None,
         tool_zero_offset: OptAttrSetupType[number_type] = None,
