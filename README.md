@@ -129,8 +129,10 @@ You might also want to have a look at our [issues log](https://github.com/well-i
 * [Dominika Dlugosz](https://github.com/the-mysh)
 * [Magne Lauritzen](https://github.com/nup002)
 * [Kamil Grunwald](https://github.com/Grundig)
-* Omer Faruk Sari
 
-With contributions from [Tiago Brizolara](https://github.com/ltbrizolara).
+With contributions from:
+* [Tiago Brizolara](https://github.com/ltbrizolara)
+* [Fernando Bordignon](https://github.com/fbordignon)
+
 
 Based on the definition of the [RP66 v1 standard](https://energistics.org/sites/default/files/RP66/V1/Toc/main.html).
