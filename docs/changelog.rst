@@ -1,6 +1,22 @@
 Changelog
 =========
 
+Unreleased
+----------
+* Count ``copy_number`` of an ``EFLRItem`` over all ``EFLRSet`` instances of its type in the logical file.
+  Two items of the same type and name in sets with different ``set_name`` previously got the same copy number,
+  which made references to them ambiguous (`#19 <https://github.com/well-id/dliswriter/issues/19>`_).
+* Accept a ``ChannelItem`` as the value of the ``borehole_depth``, ``vertical_depth``, ``radial_drift``,
+  ``angular_drift``, and ``time`` attributes of :ref:`Path`
+  (`#17 <https://github.com/well-id/dliswriter/issues/17>`_).
+* Accept a ``datetime`` object or a date-time string as the value of the ``time`` attribute of :ref:`Path`
+  (`#18 <https://github.com/well-id/dliswriter/issues/18>`_).
+* Add a ``show_progress`` argument to ``DLISFile.write`` to switch off the progress bar
+  (`#49 <https://github.com/well-id/dliswriter/issues/49>`_).
+* Shorten the warning issued for a unit which the standard does not list. The full list of the allowed units
+  is still named in the error raised in high-compatibility mode
+  (`#48 <https://github.com/well-id/dliswriter/issues/48>`_).
+
 Version 1.2.0
 -------------
 * Opening dlis files with `dlisio` and re-writing them with `dliswriter` - contribution by @ltbrizolara.

@@ -343,6 +343,11 @@ Path describes several numerical values - such as angular/radial drift and measu
 of the well. It can also reference a `Frame`_, `Well Reference Point`_,
 and `Channel`_ s.
 
+The ``borehole_depth``, ``vertical_depth``, ``radial_drift``, ``angular_drift``, and ``time``
+:ref:`Attributes <Attribute>` of Path each either state a constant coordinate or reference the `Channel`_
+recording that coordinate. The ``time`` Attribute additionally accepts a ``datetime.datetime`` object
+or a date-time string, standing for an absolute date and time.
+
 From RP66:
     Path Objects specify which Channels in the Data Frames of a given Frame Type are combined to define part or all
     of a Data Path, and what variations in alignment exist.

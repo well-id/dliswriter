@@ -16,6 +16,13 @@ Its subclass, ``EFLROrTextAttribute``, is similar, but in addition accepts plain
 :ref:`Process`, and :ref:`Computation`; the value of this attribute can be either text
 or a ``LongNameItem`` object (see :ref:`Long Name`).
 
+Another subclass, ``EFLROrNumericAttribute``, accepts either an ``EFLRItem`` or a number
+(represented using a numeric code). If ``allow_dtime`` is set at initialisation, it also accepts
+a ``datetime.datetime`` object or a date-time string (represented as ``DTIME``).
+This subclass is meant for the coordinate attributes of :ref:`Path` - ``borehole_depth``, ``vertical_depth``,
+``radial_drift``, ``angular_drift``, and ``time`` - each of which either states a constant coordinate
+or references the :ref:`Channel` recording that coordinate.
+
 ``DTimeAttribute`` is meant for keeping time reference, either in the form of a ``datetime.datetime`` object
 or a number, indicating time since a specific event. The representation code is adapted
 to the value: ``DTIME`` for ``datetime`` objects, otherwise any numeric code (e.g. ``FDOUBl``, ``USHORT``, etc.)
