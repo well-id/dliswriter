@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "dliswriter"
-version = "1.2.0"
+dynamic = ["version"]
 authors = [
   { name="Dominika Dlugosz", email="dominika.dlugosz@wellid.no" },
   { name="Magne Lauritzen", email="magne.lauritzen@wellid.no" },
@@ -16,9 +16,11 @@ maintainers = [
 ]
 description = "An open-source Python package for writing DLIS files."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">= 3.9"
 classifiers = [
-    "Development Status :: 4 - Beta",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "Intended Audience :: Information Technology",
     "Intended Audience :: Manufacturing",
@@ -28,7 +30,8 @@ classifiers = [
     "Programming Language :: Python :: 3.10",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
-    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
     "Operating System :: OS Independent",
 ]
 keywords = [
@@ -56,8 +59,8 @@ dependencies = [
 "Issues" = "https://github.com/well-id/dliswriter/issues"
 "Changelog" = "https://well-id-widcdliswriter.readthedocs-hosted.com/changelog.html"
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.hatch.version]
+path = "src/dliswriter/__init__.py"
 
-[tool.setuptools.package-data]
-"*" = ["py.typed", "logo.png"]
+[tool.hatch.build.targets.wheel]
+packages = ["src/dliswriter"]
