@@ -1,3 +1,2 @@
-sphinx==5.3.0
-readthedocs-sphinx-search==0.1.2
-sphinxcontrib-mermaid
+sphinx==9.2.0
+sphinxcontrib-mermaid==2.1.1
