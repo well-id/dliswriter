@@ -313,14 +313,11 @@ class LogicalFile:
         # EFLR sets (and hence EFLR objects) belong to a single logical file; each logical file is independent of others
         self._eflr_sets = EFLRSetsDict()
 
+        # Each logical file has exactly one File Header Set, holding one File Header Item. That set is reached
+        # through 'file_header_item.parent'; it is not registered in '_eflr_sets', which groups the sets of one type
+        # by set name. 'DLISFile.generator' yields it first, ahead of the other sets of this logical file.
+        # The set takes no set name; see the note in FileHeaderSet about issue #39.
         fh_set = eflr_types.FileHeaderSet()
-
-        # fh_set.set_name = fh_identifier
-        # FIXME - Issue #39 Setting the name of the file header somehow corrupts the output DLIS file. This may be
-        # probably related to the Issue #14
-        # And because of that it's problematic to add the fh_set to the self._eflr_sets and physical_file._eflr_sets,
-        # now that we have multiple logical files, each one having their header. This is why we have file_header_item
-        # as an attribute, as we see below:
 
         self.file_header_item: eflr_types.FileHeaderItem
         if file_header is not None:
