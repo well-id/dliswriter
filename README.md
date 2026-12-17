@@ -41,18 +41,24 @@ df.write('./new_dlis_file.DLIS')
 For more details about the DLIS file format and using `dliswriter`, please see [the documentation](https://well-id-widcdliswriter.readthedocs-hosted.com/index.html).
 
 ### Performance
-According to our rough measurements, the file writing time seems to be pretty much linearly dependent on the 
-amount of data, in particular the number of rows. There is also some dependency on the dimensionality 
-of the data - e.g a single image (2D dataset) with 1000 columns will write about 20% faster 
-than 10 images of 100 columns each. A rough estimate of the writing speed is about 20M `float64` values per second
-(measured on an x64-based PC with Intel Core i9-8950HK with MS Windows 11 and Python 3.9.19).
+The numbers below were measured with `dliswriter` 1.3.0 writing `float64` data from memory to a local SSD,
+with the default settings. Each figure is the median of 5 runs after a warm-up, and includes the file write itself.
 
-The performance may be further tuned by adjusting the `input_chunk_size` and `output_chunk_size` of the writer
-(see [this example](./examples/create_synth_dlis_variable_data.py)). The former limits how much of the input 
-data are loaded to memory at a time; the latter denotes the number of output bytes kept in memory before each partial 
-file write action. The optimal values depend on the hardware/software configuration and the characteristics of the data
-(number and dimensionality of the datasets), but the defaults should in general be a good starting point.
+| data | channels | file size | time | throughput |
+|---|---|---|---|---|
+| 400 000 rows, one 128-column image | 2 | 401 MiB | 0.68 s | 590 MiB/s |
+| 100 000 rows, one 128-column image | 2 | 100 MiB | 0.18 s | 560 MiB/s |
+| 1 000 000 rows, scalars only | 10 | 95 MiB | 0.18 s | 530 MiB/s |
+| 1 000 000 rows, scalars only | 2 | 34 MiB | 0.08 s | 440 MiB/s |
+| 25 000 rows, one 1000-column image | 2 | 191 MiB | 0.49 s | 390 MiB/s |
+| 25 000 rows, ten 100-column images | 11 | 191 MiB | 0.50 s | 380 MiB/s |
+| 25 000 rows, one hundred 10-column images | 101 | 191 MiB | 0.71 s | 270 MiB/s |
 
+(AMD Ryzen 9 5900X, Windows 11, Python 3.13.13, numpy 2.5.4)
+
+Memory use can be tuned with the `input_chunk_bytes` and `output_chunk_size` arguments of `DLISFile.write`
+(see [this example](./examples/create_synth_dlis_variable_data.py)). Both default to bounded values which suit a wide 
+range of data shapes, so they rarely need changing.
 
 ### Compatibility notes
 
