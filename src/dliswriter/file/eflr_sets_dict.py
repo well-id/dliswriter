@@ -44,6 +44,7 @@ class EFLRSetsDict(defaultdict):
         # (if not exists - create it)
         if eflr_set_instance is None:
             eflr_set_instance = eflr_set_type(set_name=set_name)
+            eflr_set_instance.parent_dict = self
             eflr_set_dict[set_name] = eflr_set_instance
 
         return eflr_set_instance
