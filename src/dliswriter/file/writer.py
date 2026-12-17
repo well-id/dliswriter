@@ -14,6 +14,10 @@ logger = logging.getLogger(__name__)
 
 _pack_unorm = struct.Struct('>H').pack  #: fast equivalent of RepresentationCode.UNORM.convert
 
+#: default size (in bytes) of the buffer accumulating output bytes before they are written to the file;
+#: chosen by measuring write time and peak memory over data tables of different widths
+DEFAULT_OUTPUT_CHUNK_SIZE = 2 ** 22
+
 
 class ByteWriter:
     """Write bytes to DLIS file."""
@@ -228,6 +232,7 @@ class DLISWriter:
                                     are created for whole chunks of data at once, which is much faster.
                                     Its 'n_records' is the number of logical records they stand for.
             output_chunk_size   :   Size of the buffers accumulating file bytes before file write action is called.
+                                    If None, DEFAULT_OUTPUT_CHUNK_SIZE is used.
             show_progress       :   If True, display a progress bar on the standard error stream.
         """
 
@@ -236,7 +241,7 @@ class DLISWriter:
                                "add it calling DLISWriter.write_storage_unit_label")
 
         # prepare BufferedOutput object - temporarily keep added bytes, store them in the file when buffer is full
-        output_chunk_size = output_chunk_size or 2 ** 32
+        output_chunk_size = output_chunk_size or DEFAULT_OUTPUT_CHUNK_SIZE
         self._check_output_chunk_size(output_chunk_size)
         logger.debug(f"Output file will be produced in chunks of max size {output_chunk_size} bytes")
         output = BufferedOutput(int(output_chunk_size), self._byte_writer)

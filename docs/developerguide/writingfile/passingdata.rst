@@ -38,6 +38,10 @@ It can be controlled by setting ``input_chunk_bytes`` in the ``write()`` call of
 Each frame translates that size to a number of rows using the size of one row of its own data,
 so a single value suits data tables of different widths.
 
+If ``input_chunk_bytes`` is not given, ``DEFAULT_INPUT_CHUNK_BYTES`` is used. That default bounds how much
+of the source data is held in memory at a time. To load the data in a single chunk instead, pass a size
+larger than the data.
+
 The older ``input_chunk_size`` argument, which expresses the same size as a number of rows, is deprecated.
 It still works, but it emits a ``DeprecationWarning`` and will be removed in a future release.
 

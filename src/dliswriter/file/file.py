@@ -35,6 +35,10 @@ from dliswriter.configuration import global_config
 
 logger = logging.getLogger(__name__)
 
+#: default size (in bytes) of the chunks in which input data are loaded;
+#: chosen by measuring write time and peak memory over data tables of different widths
+DEFAULT_INPUT_CHUNK_BYTES = 2 ** 24
+
 
 T = TypeVar("T")
 AttrSetupType = Union[T, AttrDict, AttrSetup]
@@ -197,7 +201,7 @@ class DLISFile:
         self,
         dlis_file_name: file_name_type,
         input_chunk_size: Optional[int] = None,
-        output_chunk_size: Optional[number_type] = 2**32,
+        output_chunk_size: Optional[number_type] = None,
         data: Optional[data_form_type] = None,
         from_idx: int = 0,
         to_idx: Optional[int] = None,
@@ -211,6 +215,7 @@ class DLISFile:
             input_chunk_size        :   Size of the chunks (in rows) in which input data will be loaded to be processed.
                                         Deprecated: use 'input_chunk_bytes' instead.
             output_chunk_size       :   Size of the buffers accumulating file bytes before file write action is called.
+                                        If None, DEFAULT_OUTPUT_CHUNK_SIZE is used.
             data                    :   Data for channels - if not specified when channels were added.
             from_idx                :   Index from which the data should be loaded (or number of initial rows
                                         to ignore).
@@ -218,7 +223,9 @@ class DLISFile:
             show_progress           :   If True, display a progress bar on the standard error stream.
             input_chunk_bytes       :   Size (in bytes) of the chunks in which input data will be loaded to be
                                         processed. Each frame converts it to a number of rows using the size of one row
-                                        of its own data. Cannot be given together with 'input_chunk_size'.
+                                        of its own data. If None, DEFAULT_INPUT_CHUNK_BYTES is used. To load the data
+                                        in a single chunk, pass a size larger than the data.
+                                        Cannot be given together with 'input_chunk_size'.
 
         Raises:
             ValueError  :   If both 'input_chunk_size' and 'input_chunk_bytes' are specified.
@@ -234,6 +241,9 @@ class DLISFile:
                 DeprecationWarning,
                 stacklevel=2,
             )
+
+        elif input_chunk_bytes is None:
+            input_chunk_bytes = DEFAULT_INPUT_CHUNK_BYTES
 
         def timed_func() -> None:
             """Perform the action of creating a DLIS file.

@@ -24,7 +24,7 @@ def make_parser() -> ArgumentParser:
                         help="Make a time-based DLIS file (default is depth-based)")
     parser.add_argument('--input-chunk-bytes', default=2 ** 24, type=float,
                         help="Size (in bytes) of the chunks in which the input data will be loaded")
-    parser.add_argument('--output-chunk-size', default=2 ** 32, type=float,
+    parser.add_argument('--output-chunk-size', default=2 ** 22, type=float,
                         help="Size (in bytes) of the chunks in which the output file will be created")
     parser.add_argument('--overwrite', action='store_true', default=False,
                         help="Allow overwriting existing output file")

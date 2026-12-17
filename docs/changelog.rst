@@ -3,6 +3,12 @@ Changelog
 
 Unreleased
 ----------
+* Bound the input and output chunk sizes by default. ``input_chunk_bytes`` now defaults to
+  ``DEFAULT_INPUT_CHUNK_BYTES`` (16 MiB) instead of loading the whole data table at once, and ``output_chunk_size``
+  defaults to ``DEFAULT_OUTPUT_CHUNK_SIZE`` (4 MiB) instead of 4 GiB. Both values were chosen by measuring write
+  time and peak memory over data tables of different widths. Peak memory drops
+  by 2-6 times. No measured case is slower. Passing ``None`` for either now selects the default.
+  (`#11 <https://github.com/well-id/dliswriter/issues/11>`_).
 * Add an ``input_chunk_bytes`` argument to ``DLISFile.write``, expressing the size of the input data chunks in bytes.
   Each frame translates it to a number of rows using the size of one row of its own data, so one value suits data
   tables of different widths. The ``input_chunk_size`` argument, expressing that size as a number of rows,
