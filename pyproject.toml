@@ -8,8 +8,7 @@ dynamic = ["version"]
 authors = [
   { name="Dominika Dlugosz", email="dominika.dlugosz@wellid.no" },
   { name="Magne Lauritzen", email="magne.lauritzen@wellid.no" },
-  { name="Kamil Grunwald", email="kamil.grunwald@wellid.no" },
-  { name = "Omer Faruk Sari" }
+  { name="Kamil Grunwald", email="kamil.grunwald@wellid.no" }
 ]
 maintainers = [
   { name="Dominika Dlugosz", email="dominika.dlugosz@wellid.no" }
