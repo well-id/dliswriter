@@ -143,7 +143,8 @@ class DLISFile:
         """Iterate over all logical records defined in the file.
 
         Yields: EFLR and IFLR objects defined for the file. If expand_frame_data is False, the FrameData of each frame
-        are represented by a single MultiFrameData object instead (still counted as that many records in the length).
+        are represented by a single MultiFrameData object instead. In that case len() of the returned object is the
+        number of yielded items. Its 'n_records' attribute gives the number of logical records it represents.
 
         Note: Storage Unit Label should be added to the file separately before adding other records.
         """
@@ -173,16 +174,22 @@ class DLISFile:
                 ]
             )
 
-        # number of logical records yielded by the generator (each EFLR set is a single logical record)
-        n = 0
+        # number of logical records the generator represents (each EFLR set is a single logical record)
+        n_records = 0
+        # number of items the generator actually yields. Differs when FrameData are not expanded
+        n_items = 0
         for idx_lf, logical_file in enumerate(self.logical_files):
-            n += 1  # file header
-            n += sum(len(set_dict) for set_type, set_dict in logical_file._eflr_sets.items()
-                     if set_type is not eflr_types.FileHeaderSet)
-            n += len(logical_file._no_format_frame_data)
-            n += sum(len(mfd) for mfd in multi_frame_data_objects[idx_lf])
+            n_eflr = 1  # file header
+            n_eflr += sum(len(set_dict) for set_type, set_dict in logical_file._eflr_sets.items()
+                          if set_type is not eflr_types.FileHeaderSet)
+            n_eflr += len(logical_file._no_format_frame_data)
+            n_frame_data = sum(len(mfd) for mfd in multi_frame_data_objects[idx_lf])
 
-        return SizedGenerator(self.generator(multi_frame_data_objects, expand_frame_data=expand_frame_data), size=n)
+            n_records += n_eflr + n_frame_data
+            n_items += n_eflr + (n_frame_data if expand_frame_data else len(multi_frame_data_objects[idx_lf]))
+
+        return SizedGenerator(self.generator(multi_frame_data_objects, expand_frame_data=expand_frame_data),
+                              size=n_items, n_records=n_records)
 
     def write(
         self,
