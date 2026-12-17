@@ -2,6 +2,7 @@ import numpy as np
 import h5py    # type: ignore  # untyped library
 from typing import Union, Optional, Any, Generator
 import logging
+import warnings
 from abc import ABC
 
 from dliswriter.utils.internal.converters import ReprCodeConverter
@@ -190,6 +191,8 @@ class SourceDataWrapper(ABC):
     def make_chunked_generator(self, chunk_rows: Union[int, None]) -> Generator:
         """Define a generator yielding consecutive rows of input data, loaded in chunks of the specified size.
 
+        Deprecated: use make_chunk_generator and iterate over the yielded chunks instead.
+
         Args:
             chunk_rows  :   Maximal number of rows per chunk (the last chunk might be smaller, depending on the total
                             size of the data). If None, the entire data is loaded as a single chunk.
@@ -197,6 +200,13 @@ class SourceDataWrapper(ABC):
         Yields:
             Consecutive rows (items of structured numpy.ndarray chunks) of the source data.
         """
+
+        warnings.warn(
+            "make_chunked_generator is deprecated and will be removed in a future release; "
+            "use make_chunk_generator and iterate over the yielded chunks instead",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
         for chunk in self.make_chunk_generator(chunk_rows):
             yield from chunk
