@@ -95,8 +95,11 @@ to look at.
     evenly spaced. Non-compliance with these requirements might cause the viewer to refuse to open the file or crash,
     even at a later stage (e.g. when scrolling through the data).
 *   Some viewers might crash due to the sheer amount of data to view.
-*   The :ref:`Path` object is known to cause issues in several viewers, including ``dlisio``.
-    The cause of that is not well understood.
+*   Some viewers display a :ref:`Path` object as an empty :ref:`Frame`. In RP66 V1, Path and Frame share the
+    logical record type ``FRAME`` (code 4 in Appendix A); the two are told apart by the Set Type component in the
+    record body, which this writer sets to ``PATH``. A viewer that keys off the logical record type alone treats
+    the Path as a frame, and that frame holds no channels. The written file is correct and the data in the real
+    frames are unaffected. ``dlisio`` reads Path objects correctly.
 
 
 Loosened restrictions
