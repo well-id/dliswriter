@@ -4,6 +4,7 @@ title: Attribute and its subtypes
 classDiagram
     Attribute <|-- EFLRAttribute
     EFLRAttribute <|-- EFLROrTextAttribute
+    EFLRAttribute <|-- EFLROrNumericAttribute
     Attribute <|-- DTimeAttribute
     Attribute <|-- NumericAttribute
     NumericAttribute <|-- DimensionAttribute
@@ -36,6 +37,13 @@ classDiagram
         -type _object_class
 
         -_convert_value()
+    }
+
+    class EFLROrNumericAttribute{
+        -bool _allow_dtime
+
+        -_convert_value()
+        -_guess_repr_code()
     }
 
     class DTimeAttribute{

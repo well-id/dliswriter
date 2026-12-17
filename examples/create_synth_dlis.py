@@ -325,4 +325,4 @@ group5 = lf.add_group("GROUPS", group_list=(group1, group2, group3))
 
 
 # write the file
-df.write("./tmp.DLIS", input_chunk_size=20, output_chunk_size=2**13)
+df.write("./tmp.DLIS", input_chunk_bytes=2**13, output_chunk_size=2**13)

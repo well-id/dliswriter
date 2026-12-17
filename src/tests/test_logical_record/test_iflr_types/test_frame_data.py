@@ -65,6 +65,7 @@ def test_body_bytes_from_row_and_from_bytes_match(dtype: np.dtype) -> None:
 
 
 @pytest.mark.parametrize('dtype', (native_dtype, big_endian_dtype))
+@pytest.mark.filterwarnings("ignore:'input_chunk_size' is deprecated:DeprecationWarning")
 def test_big_endian_source_data_round_trip(tmp_path: Path, dtype: np.dtype) -> None:
     """Data in big-endian source arrays is written correctly (not byte-swapped twice)."""
 

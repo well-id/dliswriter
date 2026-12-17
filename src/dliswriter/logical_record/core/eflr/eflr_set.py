@@ -1,10 +1,13 @@
 import logging
-from typing import Optional
+from typing import Optional, TYPE_CHECKING
 
 from dliswriter.utils.internal.struct_writer import write_struct_ascii
 from dliswriter.utils.internal.internal_enums import EFLRType
 from dliswriter.logical_record.core.logical_record import LogicalRecord
 from dliswriter.logical_record.core.eflr.eflr_item import EFLRItem
+
+if TYPE_CHECKING:
+    from dliswriter.file.eflr_sets_dict import EFLRSetsDict
 
 
 logger = logging.getLogger(__name__)
@@ -31,6 +34,9 @@ class EFLRSet(LogicalRecord):
         self.set_name = set_name
         self._set_type_struct = write_struct_ascii(self.set_type)  # used in the header
         self._eflr_item_list: list[EFLRItem] = []  # instances of EFLRItem registered with this EFLRSet instance
+
+        # collection of the EFLRSet instances of the logical file this set belongs to; None for a standalone set
+        self._parent_dict: Optional["EFLRSetsDict"] = None
 
     def __str__(self) -> str:
         """Represent the EFLRSet instance as str."""
@@ -88,6 +94,30 @@ class EFLRSet(LogicalRecord):
         """Return a list of all EFLRItem instances registered with this EFLRSet instance."""
 
         return self._eflr_item_list[:]  # copy
+
+    @property
+    def parent_dict(self) -> Optional["EFLRSetsDict"]:
+        """Collection of the EFLRSet instances of the logical file this set belongs to."""
+
+        return self._parent_dict
+
+    @parent_dict.setter
+    def parent_dict(self, d: "EFLRSetsDict") -> None:
+        """Register the collection of EFLRSet instances this set has been added to."""
+
+        self._parent_dict = d
+
+    def get_all_items_for_set_type(self) -> list[EFLRItem]:
+        """Return all EFLRItem instances registered with any EFLRSet of this type in the same logical file.
+
+        Several EFLRSet instances of the same type can belong to one logical file if their set names differ. Their
+        items share one name space in the DLIS file. For a standalone set, only the items of this set are returned.
+        """
+
+        if self._parent_dict is None:
+            return self.get_all_eflr_items()
+
+        return list(self._parent_dict.get_all_items_for_set_type(type(self)))
 
     @property
     def n_items(self) -> int:

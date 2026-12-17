@@ -25,9 +25,15 @@ it is consistent with the standard; an Explicitly Formatted Logical Record in th
 as described above, with additional metadata.
 
 Theoretically, multiple ``EFLRSet`` instances of the same type (e.g. multiple ``ChannelSet`` instances)
-can be defined in a DLIS file. The key requirement is that their names - ``set_name`` - are different.
-There cannot be two ``ChannelItem``\ s (or two instances other ``EFLRItem`` subclass) with the same ``set_name``.
+can be defined in a logical file. The key requirement is that their names - ``set_name`` - are different.
+There cannot be two ``ChannelSet``\ s (or two instances of another ``EFLRSet`` subclass) with the same ``set_name``.
 However, usually only a single instance of each ``EFLRSet`` is defined, and the default ``set_name`` is ``None``.
+
+The items of all ``EFLRSet`` instances of one type share a single name space in the DLIS file. A reference to an item
+names its type, name, origin reference, and copy number, but not the set it belongs to. The ``copy_number`` of an
+``EFLRItem`` is therefore counted over all ``EFLRSet`` instances of that type in the logical file, not only over
+its own set. Two items of the same type and name in different sets then still have different copy numbers,
+and references to them stay unambiguous.
 
 In the current implementation, there is usually no need to explicitly define ``EFLRSet`` (subclass) instances
 or to interact with these. User is supposed to interact with the relevant ``EFLRItem`` subclass instead,

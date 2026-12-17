@@ -1,17 +1,22 @@
 import logging
 import struct
-from progressbar import ProgressBar
-from typing import Optional, Sequence
+from progressbar import NullBar, ProgressBar
+from typing import Optional
 from pathlib import Path
 
 from dliswriter.utils.internal.internal_enums import RepresentationCode
 from dliswriter.utils.internal.types import file_name_type, number_type, bytes_type
 from dliswriter.logical_record.misc import StorageUnitLabel
 from dliswriter.file.multi_frame_data import MultiFrameData
+from dliswriter.utils.internal.sized_generator import SizedGenerator
 
 logger = logging.getLogger(__name__)
 
 _pack_unorm = struct.Struct('>H').pack  #: fast equivalent of RepresentationCode.UNORM.convert
+
+#: default size (in bytes) of the buffer accumulating output bytes before they are written to the file;
+#: chosen by measuring write time and peak memory over data tables of different widths
+DEFAULT_OUTPUT_CHUNK_SIZE = 2 ** 22
 
 
 class ByteWriter:
@@ -214,7 +219,8 @@ class DLISWriter:
         self._byte_writer.write_bytes(sul.represent_as_bytes().bts)
         self._sul_written = True
 
-    def write_logical_records(self, logical_records: Sequence, output_chunk_size: Optional[number_type]) -> None:
+    def write_logical_records(self, logical_records: SizedGenerator, output_chunk_size: Optional[number_type],
+                              show_progress: bool = True) -> None:
         """Write the provided logical records to the file.
 
         Note: write_storage_unit_label MUST be called BEFORE calling this method.
@@ -222,10 +228,12 @@ class DLISWriter:
 
         Args:
             logical_records     :   Logical records to become part of the file. Can also contain MultiFrameData
-                                    objects, standing for all the FrameData of a frame (counted as that many logical
-                                    records in the length of the sequence); their visible records are created for
-                                    whole chunks of data at once, which is much faster.
+                                    objects, standing for all the FrameData of a frame; their visible records
+                                    are created for whole chunks of data at once, which is much faster.
+                                    Its 'n_records' is the number of logical records they stand for.
             output_chunk_size   :   Size of the buffers accumulating file bytes before file write action is called.
+                                    If None, DEFAULT_OUTPUT_CHUNK_SIZE is used.
+            show_progress       :   If True, display a progress bar on the standard error stream.
         """
 
         if not self._sul_written:
@@ -233,7 +241,7 @@ class DLISWriter:
                                "add it calling DLISWriter.write_storage_unit_label")
 
         # prepare BufferedOutput object - temporarily keep added bytes, store them in the file when buffer is full
-        output_chunk_size = output_chunk_size or 2 ** 32
+        output_chunk_size = output_chunk_size or DEFAULT_OUTPUT_CHUNK_SIZE
         self._check_output_chunk_size(output_chunk_size)
         logger.debug(f"Output file will be produced in chunks of max size {output_chunk_size} bytes")
         output = BufferedOutput(int(output_chunk_size), self._byte_writer)
@@ -246,11 +254,14 @@ class DLISWriter:
         add_bytes = output.add_bytes
         make_visible_record = self._make_visible_record
         n_done = 0
-        bar = ProgressBar(max_value=len(logical_records)).start()
+        n_total_records = logical_records.n_records
+        bar_class = ProgressBar if show_progress else NullBar
+        bar = bar_class(max_value=n_total_records).start()
         for lr in logical_records:
             if isinstance(lr, MultiFrameData):
                 # all FrameData of a frame: create the visible records for whole chunks of rows at once
-                for bts, n_records in lr.make_visible_records(max_lr_segment_size, make_visible_record):
+                for bts, n_records in lr.make_visible_records(max_lr_segment_size, make_visible_record,
+                                                              int(output_chunk_size)):
                     # .data: memoryview of the (contiguous, 1D uint8) array; appended to a bytearray as raw bytes
                     add_bytes(bts.data, bts.size)
                     n_done += n_records
@@ -267,5 +278,5 @@ class DLISWriter:
         output.pass_bytes_to_writer()  # pass the remaining bytes kept in the output buffer (not full atm) to the writer
 
         # summarise
-        logger.info(f'{len(logical_records)} written to DLIS file at {Path(self._byte_writer.filename).resolve()}')
+        logger.info(f'{n_total_records} written to DLIS file at {Path(self._byte_writer.filename).resolve()}')
         logger.info(f"Total file size is {self._byte_writer.total_size} bytes")

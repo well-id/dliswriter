@@ -102,6 +102,14 @@ class FileHeaderSet(EFLRSet):
     item_type = FileHeaderItem
 
     def __init__(self) -> None:
+        """Initialise FileHeaderSet.
+
+        Note:
+            Unlike other EFLRSet subclasses, this one takes no set name. Issue #39 reports that naming the
+            File Header Set makes some DLIS readers reject the file. The cause has not been established;
+            the bytes written for a named set follow the standard, and dlisio reads such files correctly.
+        """
+
         super().__init__(set_name=None)
 
     def _make_template_bytes(self) -> bytes:

@@ -38,12 +38,12 @@ class ValidatorEnum(str, Enum):
             if not isinstance(v, str):
                 raise TypeError(f"Expected a str, got {type(v)}: {v}")
 
-            message = (f"{repr(v)} is not one of the allowed {label or 'values'}: "
-                       f"{', '.join(v.value for v in cls.__members__.values())}")
             if soft and not global_config.high_compat_mode:
-                logger.warning(message)
+                # the full list of allowed values is long, so it is kept out of a warning the user cannot act on
+                logger.warning(f"{repr(v)} is not one of the {label or 'values'} listed in the RP66 v1 standard")
                 return v
-            else:
-                raise ValueError(message)
+
+            raise ValueError(f"{repr(v)} is not one of the allowed {label or 'values'}: "
+                             f"{', '.join(member.value for member in cls.__members__.values())}")
 
         return converter

@@ -6,11 +6,13 @@ import numpy as np
 import pytest
 
 from dliswriter import DLISFile
+from dliswriter.file import writer
 from dliswriter.file.writer import BufferedOutput, ByteWriter
 from tests.common import load_dlis
 
 
-def _write_file(path: Path, n_cols: int, output_chunk_size: Optional[int]) -> np.ndarray:
+def _write_file(path: Path, n_cols: int, output_chunk_size: Optional[int],
+                show_progress: bool = True) -> np.ndarray:
     data = np.arange(50 * n_cols, dtype=np.float64).reshape(50, n_cols)
 
     df = DLISFile()
@@ -19,7 +21,7 @@ def _write_file(path: Path, n_cols: int, output_chunk_size: Optional[int]) -> np
     idx = lf.add_channel("INDEX", data=np.arange(50, dtype=np.float32))
     img = lf.add_channel("IMAGE", data=data)
     lf.add_frame("FRAME", channels=[idx, img])
-    df.write(path, output_chunk_size=output_chunk_size)
+    df.write(path, output_chunk_size=output_chunk_size, show_progress=show_progress)
     return data
 
 
@@ -41,6 +43,7 @@ def test_output_chunk_size_does_not_change_file(tmp_path: Path, n_cols: int, out
 
 
 @pytest.mark.parametrize('as_structured_array', (True, False))
+@pytest.mark.filterwarnings("ignore:'input_chunk_size' is deprecated:DeprecationWarning")
 @pytest.mark.parametrize('input_chunk_size', (None, 3))
 @pytest.mark.parametrize(('from_idx', 'to_idx'), ((3, 7), (0, 4), (6, None)))
 def test_write_with_from_and_to_idx(tmp_path: Path, as_structured_array: bool, input_chunk_size: Optional[int],
@@ -111,3 +114,34 @@ def test_buffered_output(tmp_path: Path) -> None:
     output.pass_bytes_to_writer()
     assert writer.total_size == 30
     assert (tmp_path / 'out.bin').read_bytes() == b'abcdefghijkl0123456789ABCDEFxy'
+
+
+@pytest.mark.parametrize('show_progress', (True, False))
+def test_show_progress_does_not_change_file(tmp_path: Path, show_progress: bool) -> None:
+    """The written bytes are the same whether or not the progress bar is displayed."""
+
+    reference_path = tmp_path / 'reference.dlis'
+    _write_file(reference_path, n_cols=10, output_chunk_size=None)
+
+    path = tmp_path / 'progress.dlis'
+    _write_file(path, n_cols=10, output_chunk_size=None, show_progress=show_progress)
+
+    assert path.read_bytes() == reference_path.read_bytes()
+
+
+@pytest.mark.parametrize(('show_progress', 'n_bars'), ((True, 1), (False, 0)))
+def test_progress_bar_made_only_when_requested(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                               show_progress: bool, n_bars: int) -> None:
+    """A ProgressBar is made only if show_progress is True; otherwise a silent NullBar replaces it."""
+
+    made_bars = []
+
+    class SpyProgressBar(writer.ProgressBar):
+        def __init__(self, *args: object, **kwargs: object) -> None:
+            made_bars.append(self)
+            super().__init__(*args, **kwargs)  # type: ignore  # arguments passed on as given
+
+    monkeypatch.setattr(writer, 'ProgressBar', SpyProgressBar)
+    _write_file(tmp_path / 'progress.dlis', n_cols=10, output_chunk_size=None, show_progress=show_progress)
+
+    assert len(made_bars) == n_bars

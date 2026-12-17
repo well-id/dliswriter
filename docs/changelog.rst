@@ -1,6 +1,79 @@
 Changelog
 =========
 
+Version 1.3.0
+-------------
+**Faster writing, bounded memory, and fixes to multi-logical-file and Path objects**
+
+Performance
+
+* Build the visible records of a frame's data in whole chunks with numpy instead of one Frame Data record
+  at a time. Writing a DLIS file is 4-10 times faster - contribution by @fbordignon.
+* Bound the input and output chunk sizes by default. ``input_chunk_bytes`` now defaults to
+  ``DEFAULT_INPUT_CHUNK_BYTES`` (16 MiB) instead of loading the whole data table at once, and ``output_chunk_size``
+  defaults to ``DEFAULT_OUTPUT_CHUNK_SIZE`` (4 MiB) instead of 4 GiB. Both values were chosen by measuring write
+  time and peak memory over data tables of different widths. Peak memory drops by 2-6 times. No measured case
+  is slower. Passing ``None`` for either now selects the default
+  (`#11 <https://github.com/well-id/dliswriter/issues/11>`_).
+
+Fixes
+
+* Give each Logical File its own registry of EFLR sets. The registry was shared by the whole physical file, so in a
+  file with more than one Logical File every Logical File tried to write the Frame Data of all frames and the write
+  failed with "No dataset ... found in the source data". The default origin reference of the second and later
+  Logical Files was also taken from the first one - contribution by @fbordignon.
+* Honour ``from_idx`` and ``to_idx`` in ``NumpyDataWrapper.load_chunk``. When the target data type matched the
+  source array's data type, the chunk was sliced from the source directly and both indices were ignored, so
+  ``DLISFile.write(data=<structured array>, from_idx=...)`` wrote the wrong rows - contribution by @fbordignon.
+* Count ``copy_number`` of an ``EFLRItem`` over all ``EFLRSet`` instances of its type in the Logical File.
+  Two items of the same type and name in sets with different ``set_name`` previously got the same copy number,
+  which made references to them ambiguous (`#19 <https://github.com/well-id/dliswriter/issues/19>`_).
+* Yield no segments for a logical record with an empty body instead of raising.
+
+New features
+
+* Add an ``input_chunk_bytes`` argument to ``DLISFile.write``, expressing the size of the input data chunks in bytes.
+  Each frame translates it to a number of rows using the size of one row of its own data, so one value suits data
+  tables of different widths (`#12 <https://github.com/well-id/dliswriter/issues/12>`_).
+* Add a ``show_progress`` argument to ``DLISFile.write`` to switch off the progress bar
+  (`#49 <https://github.com/well-id/dliswriter/issues/49>`_).
+* Accept a ``ChannelItem`` as the value of the ``borehole_depth``, ``vertical_depth``, ``radial_drift``,
+  ``angular_drift``, and ``time`` attributes of :ref:`Path`. Each of them either states a constant coordinate
+  or references the :ref:`Channel` recording it (`#17 <https://github.com/well-id/dliswriter/issues/17>`_).
+* Accept a ``datetime`` object or a date-time string as the value of the ``time`` attribute of :ref:`Path`
+  (`#18 <https://github.com/well-id/dliswriter/issues/18>`_).
+* Shorten the warning issued for a unit which the standard does not list. The full list of the allowed units
+  is still named in the error raised in high-compatibility mode
+  (`#48 <https://github.com/well-id/dliswriter/issues/48>`_).
+
+API changes and deprecations
+
+* ``len()`` of ``SizedGenerator`` is now the number of items the generator yields. It used to be the number of
+  logical records those items stand for, which is now the ``n_records`` attribute.
+* ``SourceDataWrapper.make_chunked_generator`` is deprecated and will be removed in a future release.
+  Use ``make_chunk_generator`` and iterate over the yielded chunks instead.
+* The ``input_chunk_size`` argument of ``DLISFile.write``, expressing the input chunk size as a number of rows,
+  is deprecated and will be removed in a future release. Use ``input_chunk_bytes`` instead
+  (`#12 <https://github.com/well-id/dliswriter/issues/12>`_).
+
+Packaging
+
+* Support Python 3.13 and 3.14. Continuous integration now tests every supported version, 3.9 to 3.14.
+* Set the development status to *Production/Stable*.
+* Declare the licence as the SPDX expression ``MIT``, replacing the deprecated ``License ::`` classifier
+  (`PEP 639 <https://peps.python.org/pep-0639/>`_).
+* Read the package version from ``src/dliswriter/__init__.py`` alone, instead of repeating it in
+  ``pyproject.toml`` and the documentation configuration.
+* Remove the build configuration left over from setuptools, which the hatchling backend ignored.
+
+Documentation
+
+* Describe why some viewers show a :ref:`Path` object as an empty :ref:`Frame`, and that the written file is
+  correct (`#16 <https://github.com/well-id/dliswriter/issues/16>`_).
+* Describe how the items of several ``EFLRSet`` instances of one type share a name space, and why the File Header
+  Set carries no set name (`#39 <https://github.com/well-id/dliswriter/issues/39>`_).
+* Update Sphinx and drop the deprecated, archived ``readthedocs-sphinx-search`` extension.
+
 Version 1.2.0
 -------------
 * Opening dlis files with `dlisio` and re-writing them with `dliswriter` - contribution by @ltbrizolara.

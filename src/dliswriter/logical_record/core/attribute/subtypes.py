@@ -22,8 +22,9 @@ class EFLRAttribute(Attribute):
     """
 
     _units_settable = False
-    _valid_repr_codes = (RepC.OBNAME, RepC.OBJREF)
+    _valid_repr_codes: tuple[RepC, ...] = (RepC.OBNAME, RepC.OBJREF)
     _default_repr_code: Union[RepC, None] = RepC.OBNAME
+    _forbidden_kwargs: tuple[str, ...] = ('converter', 'units')  #: keyword arguments this Attribute does not accept
 
     def __init__(self, label: str, object_class: Optional[type[EFLRSet]] = None, **kwargs: Any) -> None:
         """Initialise EFLRAttribute.
@@ -34,7 +35,7 @@ class EFLRAttribute(Attribute):
             kwargs              :   Keyword arguments passed to Attribute.
         """
 
-        for arg_name in ('converter', 'units'):
+        for arg_name in self._forbidden_kwargs:
             if kwargs.get(arg_name, None) is not None:
                 raise TypeError(f"{self.__class__.__name__} does not accept '{arg_name}' argument")
 
@@ -173,6 +174,75 @@ class DTimeAttribute(Attribute):
                                        f"{', '.join(fmt for fmt in cls.dtime_formats)}")
 
         return dtime
+
+
+class EFLROrNumericAttribute(EFLRAttribute):
+    """Model an Attribute whose value might be an EFLRItem instance or a number.
+
+    Several Attributes of a Path are defined this way: they either state a constant coordinate or reference
+    the Channel which records that coordinate.
+    """
+
+    _units_settable = True
+    _valid_repr_codes = (RepC.OBNAME, RepC.DTIME) + ReprCodeConverter.numeric_codes
+    _default_repr_code = None
+    _forbidden_kwargs = ('converter',)
+
+    def __init__(self, label: str, allow_dtime: bool = False, **kwargs: Any) -> None:
+        """Initialise an EFLROrNumericAttribute.
+
+        Args:
+            label       :   Attribute label.
+            allow_dtime :   If True, allow the value to be a datetime object or a date-time string.
+            kwargs      :   Keyword arguments passed to EFLRAttribute.
+        """
+
+        if kwargs.get('multivalued', False):
+            raise ValueError(f"{self.__class__.__name__} cannot be multivalued")
+
+        self._allow_dtime = allow_dtime
+
+        super().__init__(label=label, **kwargs)
+
+    @overload
+    def _convert_value(self, v: EFLRItem) -> EFLRItem: ...
+
+    @overload
+    def _convert_value(self, v: Union[str, datetime]) -> datetime: ...
+
+    @overload
+    def _convert_value(self, v: number_type) -> float: ...
+
+    def _convert_value(self, v: Union[EFLRItem, str, datetime, number_type]) -> Union[EFLRItem, datetime, float]:
+        """Check that the value is an EFLRItem, a number, or (if so specified at init) a date-time."""
+
+        if isinstance(v, EFLRItem):
+            return super()._convert_value(v)
+
+        if self._allow_dtime:
+            if isinstance(v, datetime):
+                return v
+            if isinstance(v, str):
+                return DTimeAttribute.parse_dtime(v)
+
+        if isinstance(v, (int, float)):
+            return float(v)
+
+        expected = "an EFLRItem, a number, or a date-time" if self._allow_dtime else "an EFLRItem or a number"
+        raise TypeError(f"Expected {expected}; got {type(v)}: {v}")
+
+    def _guess_repr_code(self) -> Union[RepC, None]:
+        """Determine representation code from the Attribute's value."""
+
+        v = self.value
+
+        if v is None:
+            return None
+
+        if isinstance(v, EFLRItem):
+            return RepC.OBNAME
+
+        return ReprCodeConverter.determine_repr_code_from_value(v)
 
 
 class NumericAttribute(Attribute):

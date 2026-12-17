@@ -33,9 +33,16 @@ In order to create the (chunks of) structured numpy array needed for :ref:`Frame
 The ``SourceDataWrapper`` objects copy only as much data as are needed to define a single data chunk for writing.
 When that chunk is exhausted, the 'used' data are discarded and a new chunk is loaded.
 
-The size of the input data chunk is defined in number of rows of the data table.
-It can be controlled by setting ``input_chunk_size`` in the ``write()`` call of the ``DLISFile``.
-The optimal value varies depending on the structure of the data (number & widths of the individual datasets)
-as well as the hardware configuration.
+The size of the input data chunk is defined in bytes.
+It can be controlled by setting ``input_chunk_bytes`` in the ``write()`` call of the ``DLISFile``.
+Each frame translates that size to a number of rows using the size of one row of its own data,
+so a single value suits data tables of different widths.
+
+If ``input_chunk_bytes`` is not given, ``DEFAULT_INPUT_CHUNK_BYTES`` is used. That default bounds how much
+of the source data is held in memory at a time. To load the data in a single chunk instead, pass a size
+larger than the data.
+
+The older ``input_chunk_size`` argument, which expresses the same size as a number of rows, is deprecated.
+It still works, but it emits a ``DeprecationWarning`` and will be removed in a future release.
 
 

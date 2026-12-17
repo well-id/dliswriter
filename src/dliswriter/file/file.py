@@ -8,6 +8,7 @@ import numpy as np
 from timeit import timeit
 from datetime import timedelta, datetime
 import logging
+import warnings
 
 from dliswriter.utils.source_data_wrappers import DictDataWrapper, SourceDataWrapper
 from dliswriter.utils.internal.types import (
@@ -33,6 +34,10 @@ from dliswriter.file.eflr_sets_dict import EFLRSetsDict
 from dliswriter.configuration import global_config
 
 logger = logging.getLogger(__name__)
+
+#: default size (in bytes) of the chunks in which input data are loaded;
+#: chosen by measuring write time and peak memory over data tables of different widths
+DEFAULT_INPUT_CHUNK_BYTES = 2 ** 24
 
 
 T = TypeVar("T")
@@ -138,12 +143,14 @@ class DLISFile:
         chunk_size: Optional[int],
         data: Optional[data_form_type] = None,
         expand_frame_data: bool = True,
+        chunk_bytes: Optional[int] = None,
         **kwargs: Any,
     ) -> SizedGenerator:
         """Iterate over all logical records defined in the file.
 
         Yields: EFLR and IFLR objects defined for the file. If expand_frame_data is False, the FrameData of each frame
-        are represented by a single MultiFrameData object instead (still counted as that many records in the length).
+        are represented by a single MultiFrameData object instead. In that case len() of the returned object is the
+        number of yielded items. Its 'n_records' attribute gives the number of logical records it represents.
 
         Note: Storage Unit Label should be added to the file separately before adding other records.
         """
@@ -167,43 +174,76 @@ class DLISFile:
             multi_frame_data_objects.append(
                 [
                     logical_file._make_multi_frame_data(
-                        fr, chunk_size=chunk_size, data=data, **kwargs
+                        fr, chunk_size=chunk_size, chunk_bytes=chunk_bytes, data=data, **kwargs
                     )
                     for fr in frame_items[idx_lf]
                 ]
             )
 
-        # number of logical records yielded by the generator (each EFLR set is a single logical record)
-        n = 0
+        # number of logical records the generator represents (each EFLR set is a single logical record)
+        n_records = 0
+        # number of items the generator actually yields. Differs when FrameData are not expanded
+        n_items = 0
         for idx_lf, logical_file in enumerate(self.logical_files):
-            n += 1  # file header
-            n += sum(len(set_dict) for set_type, set_dict in logical_file._eflr_sets.items()
-                     if set_type is not eflr_types.FileHeaderSet)
-            n += len(logical_file._no_format_frame_data)
-            n += sum(len(mfd) for mfd in multi_frame_data_objects[idx_lf])
+            n_eflr = 1  # file header
+            n_eflr += sum(len(set_dict) for set_type, set_dict in logical_file._eflr_sets.items()
+                          if set_type is not eflr_types.FileHeaderSet)
+            n_eflr += len(logical_file._no_format_frame_data)
+            n_frame_data = sum(len(mfd) for mfd in multi_frame_data_objects[idx_lf])
 
-        return SizedGenerator(self.generator(multi_frame_data_objects, expand_frame_data=expand_frame_data), size=n)
+            n_records += n_eflr + n_frame_data
+            n_items += n_eflr + (n_frame_data if expand_frame_data else len(multi_frame_data_objects[idx_lf]))
+
+        return SizedGenerator(self.generator(multi_frame_data_objects, expand_frame_data=expand_frame_data),
+                              size=n_items, n_records=n_records)
 
     def write(
         self,
         dlis_file_name: file_name_type,
         input_chunk_size: Optional[int] = None,
-        output_chunk_size: Optional[number_type] = 2**32,
+        output_chunk_size: Optional[number_type] = None,
         data: Optional[data_form_type] = None,
         from_idx: int = 0,
         to_idx: Optional[int] = None,
+        show_progress: bool = True,
+        input_chunk_bytes: Optional[int] = None,
     ) -> None:
         """Create a DLIS file form the current specifications.
 
         Args:
             dlis_file_name          :   Name of the file to be created.
             input_chunk_size        :   Size of the chunks (in rows) in which input data will be loaded to be processed.
+                                        Deprecated: use 'input_chunk_bytes' instead.
             output_chunk_size       :   Size of the buffers accumulating file bytes before file write action is called.
+                                        If None, DEFAULT_OUTPUT_CHUNK_SIZE is used.
             data                    :   Data for channels - if not specified when channels were added.
             from_idx                :   Index from which the data should be loaded (or number of initial rows
                                         to ignore).
             to_idx                  :   Index up to which data should be loaded.
+            show_progress           :   If True, display a progress bar on the standard error stream.
+            input_chunk_bytes       :   Size (in bytes) of the chunks in which input data will be loaded to be
+                                        processed. Each frame converts it to a number of rows using the size of one row
+                                        of its own data. If None, DEFAULT_INPUT_CHUNK_BYTES is used. To load the data
+                                        in a single chunk, pass a size larger than the data.
+                                        Cannot be given together with 'input_chunk_size'.
+
+        Raises:
+            ValueError  :   If both 'input_chunk_size' and 'input_chunk_bytes' are specified.
         """
+
+        if input_chunk_size is not None:
+            if input_chunk_bytes is not None:
+                raise ValueError("'input_chunk_size' and 'input_chunk_bytes' cannot both be specified")
+
+            warnings.warn(
+                "'input_chunk_size' is deprecated and will be removed in a future release; "
+                "use 'input_chunk_bytes' instead, which does not depend on the size of a data row",
+                DeprecationWarning,
+                stacklevel=2,
+            )
+
+        elif input_chunk_bytes is None:
+            input_chunk_bytes = DEFAULT_INPUT_CHUNK_BYTES
 
         def timed_func() -> None:
             """Perform the action of creating a DLIS file.
@@ -216,6 +256,7 @@ class DLISFile:
 
             logical_records = self.generate_logical_records(
                 chunk_size=input_chunk_size,
+                chunk_bytes=input_chunk_bytes,
                 data=data,
                 from_idx=from_idx,
                 to_idx=to_idx,
@@ -228,7 +269,7 @@ class DLISFile:
             )
             writer.write_storage_unit_label(self.storage_unit_label)
             writer.write_logical_records(
-                logical_records, output_chunk_size=output_chunk_size
+                logical_records, output_chunk_size=output_chunk_size, show_progress=show_progress
             )
 
         exec_time = timeit(timed_func, number=1)
@@ -272,14 +313,11 @@ class LogicalFile:
         # EFLR sets (and hence EFLR objects) belong to a single logical file; each logical file is independent of others
         self._eflr_sets = EFLRSetsDict()
 
+        # Each logical file has exactly one File Header Set, holding one File Header Item. That set is reached
+        # through 'file_header_item.parent'; it is not registered in '_eflr_sets', which groups the sets of one type
+        # by set name. 'DLISFile.generator' yields it first, ahead of the other sets of this logical file.
+        # The set takes no set name; see the note in FileHeaderSet about issue #39.
         fh_set = eflr_types.FileHeaderSet()
-
-        # fh_set.set_name = fh_identifier
-        # FIXME - Issue #39 Setting the name of the file header somehow corrupts the output DLIS file. This may be
-        # probably related to the Issue #14
-        # And because of that it's problematic to add the fh_set to the self._eflr_sets and physical_file._eflr_sets,
-        # now that we have multiple logical files, each one having their header. This is why we have file_header_item
-        # as an attribute, as we see below:
 
         self.file_header_item: eflr_types.FileHeaderItem
         if file_header is not None:
@@ -1654,11 +1692,11 @@ class LogicalFile:
             eflr_types.WellReferencePointItem
         ] = None,
         value: OptAttrSetupType[ListOrTuple[eflr_types.ChannelItem]] = None,
-        borehole_depth: OptAttrSetupType[number_type] = None,
-        vertical_depth: OptAttrSetupType[number_type] = None,
-        radial_drift: OptAttrSetupType[number_type] = None,
-        angular_drift: OptAttrSetupType[number_type] = None,
-        time: OptAttrSetupType[number_type] = None,
+        borehole_depth: OptAttrSetupType[Union[number_type, eflr_types.ChannelItem]] = None,
+        vertical_depth: OptAttrSetupType[Union[number_type, eflr_types.ChannelItem]] = None,
+        radial_drift: OptAttrSetupType[Union[number_type, eflr_types.ChannelItem]] = None,
+        angular_drift: OptAttrSetupType[Union[number_type, eflr_types.ChannelItem]] = None,
+        time: OptAttrSetupType[Union[dtime_or_number_type, eflr_types.ChannelItem]] = None,
         depth_offset: OptAttrSetupType[number_type] = None,
         measure_point_offset: OptAttrSetupType[number_type] = None,
         tool_zero_offset: OptAttrSetupType[number_type] = None,

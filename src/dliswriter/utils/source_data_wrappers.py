@@ -2,6 +2,7 @@ import numpy as np
 import h5py    # type: ignore  # untyped library
 from typing import Union, Optional, Any, Generator
 import logging
+import warnings
 from abc import ABC
 
 from dliswriter.utils.internal.converters import ReprCodeConverter
@@ -73,6 +74,30 @@ class SourceDataWrapper(ABC):
         """Data type of the structured numpy arrays, in the form of which the input data chunks are loaded."""
 
         return self._dtype
+
+    @property
+    def row_bytes(self) -> int:
+        """Number of bytes a single row of the loaded data occupies."""
+
+        return int(self._dtype.itemsize)
+
+    def n_rows_per_chunk(self, chunk_bytes: int) -> int:
+        """Number of data rows fitting in a chunk of the given size in bytes.
+
+        Args:
+            chunk_bytes :   Maximal size of a chunk of the loaded data, in bytes.
+
+        Returns:
+            The number of rows, at least 1 (a single row is loaded even if it is larger than the given size).
+        """
+
+        if not isinstance(chunk_bytes, int) or isinstance(chunk_bytes, bool):
+            raise TypeError(f"Chunk size in bytes must be an integer; got {type(chunk_bytes)}: {chunk_bytes}")
+
+        if chunk_bytes < 1:
+            raise ValueError(f"Chunk size in bytes must be a positive integer; got {chunk_bytes}")
+
+        return max(1, chunk_bytes // self.row_bytes)
 
     @staticmethod
     def determine_dtypes(data_object: data_source_type, mapping: dict[str, str],
@@ -190,6 +215,8 @@ class SourceDataWrapper(ABC):
     def make_chunked_generator(self, chunk_rows: Union[int, None]) -> Generator:
         """Define a generator yielding consecutive rows of input data, loaded in chunks of the specified size.
 
+        Deprecated: use make_chunk_generator and iterate over the yielded chunks instead.
+
         Args:
             chunk_rows  :   Maximal number of rows per chunk (the last chunk might be smaller, depending on the total
                             size of the data). If None, the entire data is loaded as a single chunk.
@@ -197,6 +224,13 @@ class SourceDataWrapper(ABC):
         Yields:
             Consecutive rows (items of structured numpy.ndarray chunks) of the source data.
         """
+
+        warnings.warn(
+            "make_chunked_generator is deprecated and will be removed in a future release; "
+            "use make_chunk_generator and iterate over the yielded chunks instead",
+            DeprecationWarning,
+            stacklevel=2,
+        )
 
         for chunk in self.make_chunk_generator(chunk_rows):
             yield from chunk
@@ -379,10 +413,12 @@ class NumpyDataWrapper(SourceDataWrapper):
         if arr.ndim > 1:
             raise ValueError("Source array must be 1-dimensional")
 
-        if not arr.dtype.names:
+        names = arr.dtype.names
+        if not names:
             raise ValueError("Input must be a structured numpy array")
 
-        return arr.dtype.names
+        # built into a new tuple rather than returned directly: older numpy versions type 'names' as Any
+        return tuple(names)
 
 
 class DictDataWrapper(SourceDataWrapper):

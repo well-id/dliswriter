@@ -25,4 +25,8 @@ The size of the gathered bytes chunk is user-tunable through ``output_chunk_size
 ``write()`` method of the ``DLISFile``.
 It can be adjusted to tackle the tradeoff between the amount of data stored in memory at any given point
 and the number of I/O calls.
+If it is not given, ``DEFAULT_OUTPUT_CHUNK_SIZE`` is used.
+
+Note that ``output_chunk_size`` also caps the number of bytes of frame data built at once with numpy
+(see :ref:`Frame Data`), which is clamped to a range defined in ``multi_frame_data``.
 

@@ -114,9 +114,14 @@ class EFLRItem:
         return v
 
     def _compute_copy_number(self) -> int:
-        """Compute copy number of this ELFRItem, i.e. how many other objects of the same type and name there are."""
+        """Compute copy number of this ELFRItem, i.e. how many other objects of the same type and name there are.
 
-        items_with_the_same_name = filter(lambda o: o.name == self.name, self.parent.get_all_eflr_items())
+        All EFLRSet instances of the same type in the logical file are taken into account, not only the parent set.
+        Items of those sets share one name space in the DLIS file, so an item of the same type, name, and copy number
+        in another set would make the two indistinguishable in DLIS references.
+        """
+
+        items_with_the_same_name = filter(lambda o: o.name == self.name, self.parent.get_all_items_for_set_type())
         return len(list(items_with_the_same_name)) - 1
 
     @classmethod

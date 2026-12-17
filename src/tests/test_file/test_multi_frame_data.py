@@ -11,6 +11,9 @@ from dliswriter.file.multi_frame_data import MultiFrameData
 from dliswriter.file.writer import DLISWriter
 from tests.common import load_dlis
 
+# these tests pass the chunk size in rows, which also keeps the deprecated 'input_chunk_size' argument covered
+pytestmark = pytest.mark.filterwarnings("ignore:'input_chunk_size' is deprecated:DeprecationWarning")
+
 
 def _make_file(build: Callable[[LogicalFile], None], visible_record_length: Optional[int] = None) -> DLISFile:
     df = DLISFile()
